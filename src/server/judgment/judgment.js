@@ -89,7 +89,28 @@ export function presentVerdict(value, style) {
     verdict_text: styleText[safeStyle][0] + '\n' + value.conclusion } }
 }
 
-export function provisionalJudgment(raw, snapshot, style) {
+function standoutMessages(scores, evidence, previous) {
+  const highlighted = new Set(previous)
+  const candidates = { A: [], B: [] }
+  for (const message of evidence) {
+    if (message.kind !== 'message' || !Number.isSafeInteger(message.seq) ||
+        highlighted.has(message.seq) || !Object.hasOwn(candidates, message.submitted_by)) continue
+    const rubric = scores[message.submitted_by.toLowerCase()]
+    const attributed = rubric.map(score => score.ref_ids.length === 1 && score.ref_ids[0] === message.ref_id
+      ? score.value : 0)
+    if (!attributed.includes(4) && attributed.filter(value => value >= 3).length < 2) continue
+    candidates[message.submitted_by].push({
+      seq: message.seq, support: attributed.reduce((sum, value, index) => sum + value * weights[index], 0)
+    })
+  }
+  for (const side of ['A', 'B']) {
+    const best = candidates[side].sort((a, b) => b.support - a.support || b.seq - a.seq)[0]
+    if (best) highlighted.add(best.seq)
+  }
+  return [...highlighted]
+}
+
+export function provisionalJudgment(raw, snapshot, style, { previousHighlights } = {}) {
   const value = validateAnalysis(raw, snapshot)
   const a = weight(value.scores.a)
   const b = weight(value.scores.b)
@@ -99,6 +120,10 @@ export function provisionalJudgment(raw, snapshot, style) {
     lean: strength < .1 ? 'neutral' : (a > b ? 'a' : 'b'),
     strength: strength < .1 ? 0 : strength,
     evaluated_through_seq: snapshot.evaluated_through_seq,
+    ...(previousHighlights && {
+      highlighted_seqs: value.evidence_gaps.length ? previousHighlights
+        : standoutMessages(value.scores, snapshot.evidence, previousHighlights)
+    }),
     comment: value.issues[0] ? label + ' · ' + value.issues[0].title : '현재 검토 중이에요.'
   }
 }

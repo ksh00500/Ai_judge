@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { commonJudgment, presentVerdict, ratioFromWeights } from '../../src/server/judgment/judgment.js'
+import { commonJudgment, presentVerdict, provisionalJudgment, ratioFromWeights } from '../../src/server/judgment/judgment.js'
 import { evaluateFixture } from '../../src/server/fixtures/refund.js'
 
 const snapshot = { evidence: [
@@ -36,4 +36,29 @@ test('TC-020: an unknown source prevents judgment', () => {
   const analysis = evaluateFixture(snapshot)
   analysis.issues[0].ref_ids.push('m-42')
   assert.throws(() => commonJudgment('fixture', analysis, snapshot), /INVALID_ANALYSIS/)
+})
+
+test('provisional highlights select strong, individually cited messages from their own side', () => {
+  const live = { evaluated_through_seq: 4, evidence: [
+    ...snapshot.evidence.map((message, i) => ({ ...message, seq: i + 1 })),
+    { ref_id: 'm-3', kind: 'message', submitted_by: 'A', seq: 3 },
+    { ref_id: 'm-4', kind: 'message', submitted_by: 'B', seq: 4 },
+    { ref_id: 'c-1', kind: 'common_statement', submitted_by: 'A·B' }
+  ] }
+  const score = (value, ...ref_ids) => ({ value, reason: '등록된 자료를 비교했어요.', ref_ids })
+  const raw = {
+    scores: {
+      a: [score(4, 'm-1', 'm-3'), score(4, 'c-1'), score(4, 'm-3')],
+      b: [score(4, 'm-3'), score(3, 'm-4'), score(3, 'm-4')]
+    },
+    issues: [], evidence_gaps: [], summary: '두 주장을 검토했어요.'
+  }
+  const old = provisionalJudgment(raw, live, 'standard')
+  assert.deepEqual(provisionalJudgment(raw, live, 'gamer', { previousHighlights: [] }),
+    { ...old, highlighted_seqs: [3, 4] })
+  const next = { ...raw, scores: { ...raw.scores, a: [score(4, 'm-1'), score(4, 'm-3'), score(4, 'm-3')] } }
+  assert.deepEqual(provisionalJudgment(next, live, 'detective', { previousHighlights: [3, 4] }).highlighted_seqs,
+    [3, 4, 1])
+  assert.deepEqual(provisionalJudgment({ ...next, evidence_gaps: ['자료가 더 필요해요.'] }, live, 'standard',
+    { previousHighlights: [3, 4] }).highlighted_seqs, [3, 4])
 })

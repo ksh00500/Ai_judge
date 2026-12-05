@@ -440,6 +440,38 @@ h1[tabindex]:focus-visible{outline:2px dashed #b3c5af;outline-offset:6px}
   clip-path:polygon(4% 2%,100% 0,94% 87%,77% 86%,72% 100%,1% 96%,5% 65%,0 58%);
 }
 .impact-cue[data-kind=verdict] .impact-word{font-size:clamp(33px,5.6vw,84px)}
+.impact-cue[data-kind=highlight]{inset:20% 3% 37%;--burst-color:#ffe29d}
+.impact-cue[data-kind=highlight][data-side=A]{--burst-color:#a9f2d5;--burst-edge:#164d3a}
+.impact-cue[data-kind=highlight][data-side=B]{--burst-color:#ffc2a9;--burst-edge:#71392b;--burst-lean:5deg}
+.impact-cue[data-kind=highlight] .impact-word{font-size:clamp(27px,5vw,72px)}
+.message-ticket.is-highlighted::before{background:#ffdf86}
+.message-ticket.is-highlighted .ticket-meta{border-bottom-color:#ffdf86}
+.message-ticket.is-highlighted .ticket-open{color:#ffe599}
+.note-card.front.is-highlighted{
+  border-color:#a77730;border-top-color:#ffe6a2;
+  box-shadow:0 0 0 1px #f9d685,1px 3px 5px #160d0890
+}
+.message-ticket.is-hit .message-text,.note-card.is-hit .note-copy{position:relative;overflow:hidden}
+.message-ticket.is-hit .message-text::after,.note-card.is-hit .note-copy::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(112deg,transparent 25%,#fff7ca60 46%,#fff4b2d9 51%,transparent 65%);
+  animation:highlight-sheen 610ms var(--ease) both
+}
+.tray-flare{
+  position:absolute;z-index:2;inset:auto -22% 0;height:clamp(60px,9vw,125px);
+  color:var(--side);pointer-events:none;transform-origin:50% 95%;
+  background:repeating-conic-gradient(from 12deg at 50% 98%,transparent 0deg 24deg,currentColor 25deg 27deg,transparent 28deg 44deg);
+  mask-image:radial-gradient(ellipse at 50% 100%,transparent 22%,#000 36%,transparent 72%);
+  animation:highlight-rays 740ms var(--ease) both
+}
+.tray-flare::before,.tray-flare::after{
+  content:"";position:absolute;width:16px;aspect-ratio:1;background:#fff0b7;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  left:15%;top:40%
+}
+.tray-flare::after{left:auto;right:14%;top:16%;width:22px}
+@keyframes highlight-sheen{0%{opacity:0;transform:translateX(-94%)}24%{opacity:1}100%{opacity:0;transform:translateX(94%)}}
+@keyframes highlight-rays{0%{opacity:0;transform:scale(.72)}24%{opacity:.94}100%{opacity:0;transform:scale(1.14) translateY(-10px)}}
 @keyframes impact-life{0%,79%{opacity:1}100%{opacity:0}}
 @keyframes impact-letter{
   0%{opacity:0;transform:translateX(-33px) rotate(calc(var(--burst-lean) - 4deg)) scale(.78)}
@@ -457,6 +489,7 @@ h1[tabindex]:focus-visible{outline:2px dashed #b3c5af;outline-offset:6px}
 }
 @media(prefers-reduced-motion:reduce){
   .impact-rays{display:none}
+  .tray-flare,.message-ticket.is-hit .message-text::after,.note-card.is-hit .note-copy::after{display:none}
   .impact-word{transform:none;filter:none;padding:4px 12px;font-size:clamp(14px,3vw,19px)}
   .impact-cue[data-kind=verdict] .impact-word{font-size:clamp(14px,3vw,19px)}
   .impact-word::before{clip-path:none;background:var(--burst-color)}

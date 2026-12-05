@@ -95,11 +95,14 @@ export function timeDisplay(ms) {
   return '00:' + String(seconds).padStart(2, '0')
 }
 
-export function impact(parent, label) {
+export function impact(parent, label, { kind, side } = {}) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const node = el('div', 'impact-cue')
+  if (kind) node.dataset.kind = kind
+  if (side) node.dataset.side = side
   node.setAttribute('aria-hidden', 'true')
   node.append(el('div', 'impact-rays'), el('strong', 'impact-word', label))
   node.addEventListener('animationend', event => { if (event.target === node) node.remove() })
+  node.addEventListener('animationcancel', event => { if (event.target === node) node.remove() })
   parent.append(node)
 }

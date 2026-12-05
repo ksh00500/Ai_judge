@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { publicFixture } from '../bootstrap/public-fixture.js'
+import { friendlyFixture } from '../../src/server/fixtures/friendly.js'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require(process.env.AI_JUDGE_PLAYWRIGHT_PATH ?? 'playwright')
@@ -22,7 +23,14 @@ async function ensureLayout(page,width) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'horizontal overflow at ' + width)
 }
 async function flow() {
-  const f = await publicFixture()
+  const f = await publicFixture({ provider: () => (snapshot, { mode }) => {
+    const result = friendlyFixture(snapshot)
+    const cited = snapshot.evidence.find(item => item.seq === 3 && item.submitted_by === 'A')
+    if (mode === 'provisional' && cited) {
+      result.scores.a[0] = { ...result.scores.a[0], value: 4, ref_ids: [cited.ref_id] }
+    }
+    return result
+  } })
   const desktop = await context({ viewport:{width:1440,height:900}, reducedMotion:'reduce' })
   const portable = await context({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true, reducedMotion:'reduce' })
   const outsider = await context()
@@ -75,10 +83,33 @@ async function flow() {
     await ensureLayout(b,390)
     await shot(a,'arena-desktop')
     await shot(b,'arena-mobile')
+    await a.emulateMedia({ reducedMotion:'no-preference' })
+    await a.getByLabel('내 주장').focus()
+    const roomRow=(await f.db.query('SELECT started_at,deadline_at FROM debate_case WHERE id=$1',[caseId])).rows[0]
+    const burst = a.locator('.impact-cue[data-kind=highlight][data-side=A]')
+    const burstVisible = burst.waitFor({timeout:6000})
+    f.setTime(roomRow.started_at.getTime()+6000)
+    await Promise.all([f.worker.tick({wait:true}), burstVisible])
+    assert.equal(await a.locator('.tray-a .tray-flare').count(),1)
+    assert.equal(await a.locator('.tray-b .tray-flare').count(),0)
+    assert.ok(await a.getByLabel('내 주장').evaluate(node => document.activeElement === node))
+    assert.equal(await a.getByLabel('내 주장').inputValue(),'응답을 기다리는 동안 다음 문장을 입력해요.')
+    await b.locator('.message-row[data-seq="3"] .is-highlighted').waitFor()
+    assert.equal(await b.locator('.tray-flare,.impact-cue[data-kind=highlight]').count(),0)
+    assert.equal(await a.locator('.message-ticket.is-highlighted').count(),1)
+    assert.equal(await a.locator('.tray-a .front.is-highlighted').getAttribute('data-seq'),'3')
+    if (evidence) {
+      await a.screenshot({path:join(evidence,'arena-highlight-desktop.png'),fullPage:true})
+      await shot(b,'arena-highlight-reduced-motion')
+    }
+    await burst.waitFor({state:'detached'})
     await b.reload()
     await b.locator('.message-row[data-seq="4"]').waitFor()
     assert.equal(await b.locator('.message-row').count(),4)
-    const roomRow=(await f.db.query('SELECT deadline_at FROM debate_case WHERE id=$1',[caseId])).rows[0]
+    assert.equal(await b.locator('.message-ticket.is-highlighted').count(),1)
+    await a.reload()
+    await a.locator('.message-row[data-seq="3"] .is-highlighted').waitFor()
+    assert.equal(await burst.count(),0)
     const deadline=roomRow.deadline_at.getTime()
     f.setTime(deadline)
     await f.worker.tick({wait:true})

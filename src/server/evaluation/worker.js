@@ -50,7 +50,10 @@ export function createPublicWorker({ db, provider, logger = () => {}, maxConcurr
       const raw = validatePublicAnalysis(await provider(entry.snapshot,
         { mode: 'provisional', caseId: entry.caseId, signal }), entry.snapshot, 'provisional')
       signal.throwIfAborted()
-      const published = await finishProvisional(db, entry, provisionalJudgment(raw, entry.snapshot, entry.style))
+      const result = provisionalJudgment(raw, entry.snapshot, entry.style, {
+        previousHighlights: entry.previousHighlights
+      })
+      const published = await finishProvisional(db, entry, result)
       logger({ event: 'provisional_result', outcome: published ? 'published' : 'stale',
         elapsed_ms: Math.round(performance.now() - started) })
     } catch (error) {

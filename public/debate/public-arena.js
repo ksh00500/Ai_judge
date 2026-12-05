@@ -16,7 +16,9 @@ export function createArena(root, room, { send, now, animate }) {
   const trays = {}
   const counts = {}
   const previousTop = { A: 0, B: 0 }
-  const shown = new Set()
+  const tickets = new Map()
+  const highlighted = new Set()
+  let hydrated = false
   let allRecords = []
   let textArea, submit
   const status = errorNote()
@@ -93,12 +95,14 @@ export function createArena(root, room, { send, now, animate }) {
   timer.setAttribute('aria-live', 'off')
   const progress = el('i')
   const tilt = el('p', 'tilt-state', '현재 저울 · 균형')
+  const highlightStatus = el('p', 'sr-only')
+  highlightStatus.setAttribute('role', 'status')
   const scale = part('div', 'scale', [el('span', 'beam'), el('span', 'pivot'), tray('A'), tray('B')])
   const stage = part('section', 'stage', [
     el('div', 'stage-wing left'), el('div', 'stage-wing right'), el('div', 'halo'),
     part('div', 'clock', [el('span', '', '공방 남은 시간'), timer, part('div', 'clock-line', [progress])]),
     judgeImage(room.preparation.judge_style, 'hero'),
-    el('div', 'judge-stamp', judgeNames[room.preparation.judge_style]), scale, tilt
+    el('div', 'judge-stamp', judgeNames[room.preparation.judge_style]), scale, tilt, highlightStatus
   ])
   stage.setAttribute('aria-label', '판사와 양쪽 저울')
   grid.append(sidebar('A'), stage, sidebar('B'))
@@ -121,20 +125,30 @@ export function createArena(root, room, { send, now, animate }) {
   function update(records, provisional) {
     allRecords = records
     for (const record of records) {
-      if (shown.has(record.seq)) continue
-      shown.add(record.seq)
+      if (tickets.has(record.seq)) continue
       const list = lists[record.author_side]
       list.querySelector('.empty-log')?.remove()
       const button = action('', event => original(record, event.currentTarget))
       button.className = 'message-ticket'
+      const detail = el('span', 'ticket-open', '원문 ›')
       const meta = part('span', 'ticket-meta', [part('span', 'ticket-number', [
         el('span', 'speaker-badge', record.author_side), el('span', '', '접수 ' + receipt(record.seq))
-      ]), el('span', 'ticket-open', '원문 ›')])
+      ]), detail])
       button.append(meta, el('span', 'message-text', record.text))
       const row = part('li', 'message-row just-arrived', [button])
       row.dataset.seq = record.seq
+      tickets.set(record.seq, { button, detail, side: record.author_side })
       list.append(row)
       list.scrollTop = list.scrollHeight
+    }
+    const hits = []
+    for (const seq of provisional?.highlighted_seqs ?? []) {
+      const ticket = tickets.get(seq)
+      if (!ticket || highlighted.has(seq)) continue
+      highlighted.add(seq)
+      ticket.button.classList.add('is-highlighted')
+      ticket.detail.textContent = 'AI 주목 ›'
+      hits.push({ seq, ...ticket })
     }
     for (const side of ['A', 'B']) {
       const items = records.filter(record => record.author_side === side)
@@ -150,6 +164,10 @@ export function createArena(root, room, { send, now, animate }) {
       top.append(el('span', 'note-mark', side + ' ' + receipt(latest.seq)), el('span', 'note-copy', latest.text))
       stack.append(top)
     }
+    for (const side of ['A', 'B']) {
+      const top = trays[side].querySelector('.front')
+      if (top) top.classList.toggle('is-highlighted', highlighted.has(previousTop[side]))
+    }
     const angle = provisional?.lean === 'neutral' ? 0 : Math.min(8, (provisional?.strength ?? 0) * 8)
     const directed = provisional?.lean === 'a' ? -angle : angle
     scale.style.setProperty('--tilt', directed + 'deg')
@@ -157,7 +175,33 @@ export function createArena(root, room, { send, now, animate }) {
     scale.style.setProperty('--b-drop', directed * 4 + 'px')
     tilt.textContent = angle ? '잠정 검토 · ' + provisional.lean.toUpperCase() + ' 쪽 근거 우세' : '현재 저울 · 균형'
     if (provisional?.comment) tilt.append(el('small', 'voice', provisional.comment))
+    if (hydrated && hits.length && now() < Date.parse(room.deadline_at)) showHighlights(hits)
+    hydrated = true
     updateClock()
+  }
+
+  function showHighlights(hits) {
+    highlightStatus.textContent = 'AI가 주목한 근거 · ' +
+      hits.map(({ side, seq }) => side + ' 쪽 접수 ' + receipt(seq)).join(', ')
+    if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const sides = new Set()
+    for (const { side, seq, button } of hits) {
+      sides.add(side)
+      const top = seq === previousTop[side] ? trays[side].querySelector('.front') : null
+      button.classList.add('is-hit')
+      top?.classList.add('is-hit')
+      setTimeout(() => {
+        button.classList.remove('is-hit')
+        top?.classList.remove('is-hit')
+      }, 850)
+    }
+    for (const side of sides) {
+      const flare = el('span', 'tray-flare')
+      flare.setAttribute('aria-hidden', 'true')
+      trays[side].before(flare)
+      setTimeout(() => flare.remove(), 850)
+    }
+    impact(stage, '핵심 근거!', { kind: 'highlight', side: sides.size === 1 ? hits[0].side : undefined })
   }
   if (animate) impact(stage, '공방 개시!')
   updateClock()

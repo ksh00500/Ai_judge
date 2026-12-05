@@ -76,7 +76,7 @@ export async function claimProvisional(db) {
       if (!slot) continue
       const prep = await preparationOf(client, room)
       return { caseId: room.id, position: slot.position, snapshot: await snapshotAt(client, room),
-        style: prep.judge_style, expires }
+        style: prep.judge_style, expires, previousHighlights: room.provisional?.highlighted_seqs ?? [] }
     }
     return null
   })
