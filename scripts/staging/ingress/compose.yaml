@@ -1,0 +1,89 @@
+name: ai-judge-ingress
+
+services:
+  auth:
+    image: authelia/authelia:4.39.28
+    environment:
+      AUTHELIA_SESSION_SECRET_FILE: /secrets/session
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/storage
+    volumes:
+      - ./authelia.yaml:/config/configuration.yml:ro
+      - ./secrets:/secrets:ro
+      - ./state:/state
+      - ./tls/auth:/run/judgefight-service-tls:ro
+    networks: [auth]
+    mem_limit: 192m
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-app.conf:/etc/nginx/judgefight-app.conf:ro
+      - ./auth-tls.conf:/etc/nginx/judgefight-auth-tls.conf:ro
+      - ./invite-tls.conf:/etc/nginx/judgefight-invite-tls.conf:ro
+      - ./operator-gate-tls.conf:/etc/nginx/judgefight-operator-gate-tls.conf:ro
+      - ./tls/auth/cert.pem:/etc/nginx/judgefight-auth.pem:ro
+      - ./tls/invite/cert.pem:/etc/nginx/judgefight-invite.pem:ro
+      - ./tls/operator-gate/cert.pem:/etc/nginx/judgefight-operator-gate.pem:ro
+      - ./proxy-secrets:/run/judgefight-proxy:ro
+      - ../secrets/web.crt:/etc/nginx/ai-judge-origin.crt:ro
+    networks: [auth, app, invite]
+    ports:
+      - "127.0.0.1:3446:8080"
+    mem_limit: 64m
+    restart: unless-stopped
+
+  operator-gate:
+    image: docker.io/library/node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+    command: ["node", "/app/operator-gate.mjs"]
+    user: "1000:1000"
+    volumes:
+      - ./operator-gate.mjs:/app/operator-gate.mjs:ro
+      - ./operator-sessions.mjs:/app/operator-sessions.mjs:ro
+      - ./manage-operator-sessions.mjs:/app/manage-operator-sessions.mjs:ro
+      - ./operator-state:/state
+      - ./tls/auth/cert.pem:/run/judgefight-auth.pem:ro
+      - ./tls/operator-gate:/run/judgefight-service-tls:ro
+    networks: [auth]
+    mem_limit: 128m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:https').get('https://127.0.0.1:8082/health', {ca: require('node:fs').readFileSync('/run/judgefight-service-tls/cert.pem')}, response => {response.resume(); process.exitCode = response.statusCode === 204 ? 0 : 1}).on('error', () => {process.exitCode = 1})"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  invite:
+    image: docker.io/library/node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+    command: ["node", "/app/invite-gate.mjs"]
+    user: "1000:1000"
+    volumes:
+      - ./invite-gate.mjs:/app/invite-gate.mjs:ro
+      - ./invite.css:/app/invite.css:ro
+      - ./invite.js:/app/invite.js:ro
+      - ./invite-secrets:/secrets:ro
+      - ./tls/invite:/run/judgefight-service-tls:ro
+    networks: [invite]
+    mem_limit: 96m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:https').get('https://127.0.0.1:8090/validate', {ca: require('node:fs').readFileSync('/run/judgefight-service-tls/cert.pem')}, response => {response.resume(); process.exitCode = response.statusCode === 401 ? 0 : 1}).on('error', () => {process.exitCode = 1})"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+networks:
+  auth:
+    internal: true
+  invite:
+    internal: true
+  app:
+    external: true
+    name: ai-judge-staging_access

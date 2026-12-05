@@ -1,0 +1,35 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { fixture } from '../bootstrap/https-fixture.js'
+
+test('TC-003, TC-004 and TC-005: one clock, exact boundary and idempotent replay', async t => {
+  const f = await fixture()
+  t.after(f.app.close)
+  const r = await f.room()
+  await r.a(r.path + '/readiness/me', 'PUT', { preparation_revision: 1, ready: true })
+  assert.equal((await r.view()).deadline_at, null)
+  const live = await r.ready()
+  assert.equal(live.phase, 'live')
+  assert.equal(Date.parse(live.deadline_at) - Date.parse(live.started_at), 30000)
+  assert.equal((await r.b(r.path)).body.deadline_at, live.deadline_at)
+  const start = Date.parse(live.started_at)
+  const msgId = randomUUID()
+  f.at(start + 29900)
+  const accepted = await r.send(r.a, 'A 첫 근거', msgId)
+  assert.equal(accepted.status, 201)
+  assert.equal(Date.parse(accepted.body.accepted_at), start + 29900)
+  f.at(start + 30000)
+  const late = await r.send(r.b, 'B 늦은 근거')
+  assert.equal(late.status, 409)
+  assert.equal(late.body.error.code, 'DEBATE_CLOSED')
+  f.app.worker.tick()
+  await f.app.worker.settle()
+  const replay = await r.send(r.a, 'A 첫 근거', msgId)
+  const conflict = await r.send(r.a, '다른 근거', msgId)
+  assert.equal(replay.status, 200)
+  assert.equal(replay.body.event_id, accepted.body.event_id)
+  assert.equal(conflict.body.error.code, 'MESSAGE_ID_CONFLICT')
+  assert.equal((await r.view()).last_message_seq, 1)
+  assert.equal((await r.a(r.path + '/verdict')).body.verdict.outcome, 'held')
+})

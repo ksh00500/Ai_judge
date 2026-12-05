@@ -1,0 +1,26 @@
+{
+  "name": "ai-judge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.5 <23"
+  },
+  "scripts": {
+    "dev": "node scripts/local/dev.js",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:browser": "node tests/browser/run.mjs",
+    "test:openai": "node tests/evaluation/openai-smoke.mjs",
+    "test:openai:live": "node tests/evaluation/openai-smoke.mjs --live",
+    "db:migrate:preview": "node scripts/preview/migrate.js",
+    "dev:public": "node scripts/preview/web.js",
+    "worker:public": "node src/server/public-worker.js",
+    "openai:reconcile": "node scripts/preview/reconcile-openai.js",
+    "test:public": "node --test \"tests/**/*.public.test.js\"",
+    "test:browser:public": "node tests/browser/public-run.mjs"
+  },
+  "dependencies": {
+    "pg": "8.16.3",
+    "pg-connection-string": "2.14.1"
+  }
+}

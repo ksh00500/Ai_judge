@@ -1,0 +1,141 @@
+name: ai-judge-staging
+
+x-runtime: &runtime
+  image: ${AI_JUDGE_STAGING_IMAGE:-ai-judge-staging:local}
+  build:
+    context: ../../..
+    dockerfile: scripts/staging/docker/Dockerfile
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    image: postgres:18
+    entrypoint: ["sh", "/bootstrap/db-entrypoint.sh"]
+    environment:
+      POSTGRES_USER: ajstage_admin
+      POSTGRES_PASSWORD_FILE: /bootstrap/admin-password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db-entrypoint.sh:/bootstrap/db-entrypoint.sh:ro
+      - ./secrets/admin-password:/bootstrap/admin-password:ro
+      - ./secrets/db.crt:/bootstrap/db.crt:ro
+      - ./secrets/db.key:/bootstrap/db.key:ro
+      - ./pg_hba.conf:/bootstrap/pg_hba.conf:ro
+    networks: [data]
+    mem_limit: 1536m
+    cpus: 1.5
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=$$(cat /bootstrap/admin-password) PGSSLMODE=verify-full PGSSLROOTCERT=/bootstrap/db.crt psql -h db -U ajstage_admin -d postgres -Atqc 'SELECT 1' | grep -qx 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  migrate:
+    <<: *runtime
+    command: ["node", "scripts/staging/database.mjs"]
+    env_file: ./secrets/migration.env
+    environment:
+      AI_JUDGE_STAGING_DOCKER: "1"
+    volumes:
+      - ./secrets/db.crt:/run/ai-judge/db.crt:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [data]
+    mem_limit: 512m
+    cpus: 0.75
+
+  web:
+    <<: *runtime
+    command: ["node", "scripts/staging/web.mjs"]
+    env_file:
+      - ./secrets/web.env
+      - path: ./secrets/proxy-peer.env
+        required: false
+    environment:
+      AI_JUDGE_STAGING_DOCKER: "1"
+      AI_JUDGE_STAGING_WEB_CERT: /run/ai-judge/web.crt
+      AI_JUDGE_STAGING_WEB_KEY: /run/ai-judge/web.key
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./secrets/db.crt:/run/ai-judge/db.crt:ro
+      - ./secrets/web.crt:/run/ai-judge/web.crt:ro
+      - ./secrets/web.key:/run/ai-judge/web.key:ro
+    ports:
+      - "127.0.0.1:3445:8443"
+    networks: [data, access]
+    mem_limit: 512m
+    cpus: 0.75
+    restart: unless-stopped
+
+  worker:
+    <<: *runtime
+    command: ["node", "scripts/staging/worker.mjs"]
+    profiles: [openai]
+    env_file:
+      - ./secrets/worker.env
+      - ./secrets/openai.env
+    volumes:
+      - ./secrets/db.crt:/run/ai-judge/db.crt:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [data, access]
+    mem_limit: 1024m
+    cpus: 1.0
+    restart: unless-stopped
+
+  audit:
+    <<: *runtime
+    profiles: [audit]
+    command: ["node", "--env-file=/run/ai-judge/audit.env", "scripts/staging/audit-read.mjs"]
+    volumes:
+      - ./secrets/db.crt:/run/ai-judge/db.crt:ro
+      - type: bind
+        source: ./secrets/audit.env
+        target: /run/ai-judge/audit.env
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [data]
+    mem_limit: 96m
+    cpus: 0.25
+
+  retention:
+    <<: *runtime
+    command: ["node", "scripts/staging/retention.mjs"]
+    profiles: [retention]
+    volumes:
+      - ./secrets/db.crt:/run/ai-judge/db.crt:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [data]
+    mem_limit: 96m
+    cpus: 0.25
+    restart: unless-stopped
+
+networks:
+  data:
+    internal: true
+  access: {}
+
+volumes:
+  pgdata:

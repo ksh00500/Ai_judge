@@ -1,0 +1,142 @@
+import { action, el, errorNote, field, heading, judgeImage, judgeNames, link } from './public-kit.js'
+
+function radios(chosen, locked) {
+  const box = el('fieldset')
+  box.append(el('legend', '', '이번 판의 판사'))
+  const list = el('div', 'judges')
+  for (const [id, name] of Object.entries(judgeNames)) {
+    const label = el('label', 'judge-option')
+    const radio = el('input')
+    radio.type = 'radio'
+    radio.name = 'judge'
+    radio.value = id
+    radio.checked = chosen === id
+    radio.disabled = locked
+    label.append(radio, judgeImage(id), el('span', '', name))
+    list.append(label)
+  }
+  box.append(list)
+  return box
+}
+
+export function showPublicSetup(root, { room, create, patch, invite, confirm, ready, openingDraft, editOpening }) {
+  root.replaceChildren()
+  const prep = room?.preparation
+  const host = !room || room.my_side === 'A'
+  heading(root, room ? room.title : '친구와 한 판 열기', room ? '공방 준비' : '',
+    room ? '두 사람이 첫 의견을 보내면 60초 공방이 시작돼요.' : '판사를 고르고 두 사람이 다룰 주제를 정해요.', false)
+  const form = el('form', 'two-col lobby')
+  const roster = el('section', 'panel lobby-roster')
+  roster.append(radios(prep?.judge_style ?? 'standard', !host))
+  const content = el('section', 'panel lobby-entry')
+  if (!room) content.append(el('h2', '', '어떤 걸로 붙을까요?'))
+  const title = field('공방 주제', { value: prep?.title, max: 100, required: true })
+  title.input.disabled = !host
+  content.append(title.label)
+  if (!room) {
+    const examples = el('div', 'actions')
+    for (const sample of ['피자 마지막 조각', '간식 보관 장소', '약속 시간']) {
+      examples.append(action(sample, () => { title.input.value = sample; title.input.focus() }, true))
+    }
+    content.append(examples)
+  }
+  const error = errorNote()
+  const shared = field('둘 다 인정하는 내용', { area: true, value: prep?.common_text, max: 4000 })
+  const opinion = field('제3자 의견', { area: true, value: prep?.third_party?.text, max: 4000 })
+  const relationship = field('제3자와의 관계', { value: prep?.third_party?.author_relationship, max: 100 })
+  const opening = room && field('내 첫 의견', { area: true, max: 2000,
+    value: openingDraft ?? room.my_opening_text ?? '' })
+  const buttons = el('div', 'actions')
+  if (room) {
+    const extra = el('details')
+    extra.open = Boolean(prep.common_text || prep.third_party)
+    extra.append(el('summary', '', '참고 자료 추가 (선택)'), opinion.label, relationship.label, shared.label)
+    content.append(extra)
+    if (prep.common_text) {
+      const mine = prep.confirmed[room.my_side]
+      const check = action(mine ? '내 확인 취소' : '공동 문구에 동의', () =>
+        perform(() => confirm(prep.common_revision, !mine)), true)
+      const status = el('p', '', '공동 문구 · A ' + (prep.confirmed.A ? '확인' : '대기') +
+        ' / B ' + (prep.confirmed.B ? '확인' : '대기'))
+      content.append(status, check)
+    }
+    if (host && !room.b_joined) {
+      const share = el('div', 'invite-details')
+      buttons.append(action('친구 초대 링크 만들기', () => perform(async () => {
+        const url = await invite()
+        const input = field('친구에게 보낼 주소', { value: url })
+        input.input.readOnly = true
+        share.replaceChildren(input.label, action('링크 복사', async () => {
+          try { await navigator.clipboard.writeText(url) }
+          catch { input.input.select() }
+        }, true))
+      }), true))
+      content.append(share)
+    }
+    const sent = prep.ready[room.my_side]
+    opening.input.readOnly = sent
+    opening.input.addEventListener('input', () => editOpening?.(opening.input.value))
+    const readyStatus = el('p', '', 'A ' + (prep.ready.A ? '첫 의견 접수' : '대기') +
+      ' / B ' + (room.b_joined ? prep.ready.B ? '첫 의견 접수' : '대기' : '참가 대기'))
+    readyStatus.setAttribute('role', 'status')
+    content.append(opening.label, readyStatus)
+    buttons.append(action(sent ? '첫 의견 취소' : '첫 의견 보내기', () => perform(async () => {
+      if (form.dataset.dirty === '1') {
+        error.textContent = '바꾼 내용을 먼저 저장해 주세요.'
+        return
+      }
+      if (!sent && !opening.input.value.trim()) {
+        error.textContent = '첫 의견을 입력해 주세요.'
+        opening.input.focus()
+        return
+      }
+      await ready(prep.revision, !sent, opening.input.value)
+    })))
+  }
+  const submit = el('button', 'button' + (room ? ' secondary' : ''), room ? '준비 내용 저장' : '방 만들기')
+  submit.type = 'submit'
+  buttons.prepend(submit)
+  content.append(buttons, error, link('공개 판결 보기', '/public'))
+  form.append(roster, content)
+  root.append(form)
+
+  let busy = false
+  async function perform(work) {
+    if (busy) return
+    busy = true
+    submit.disabled = true
+    error.textContent = ''
+    try { await work() } catch (failure) { error.textContent = failure.message }
+    finally { busy = false; submit.disabled = false }
+  }
+  form.addEventListener('input', event => {
+    if (event.target !== opening?.input) form.dataset.dirty = '1'
+  })
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    void perform(async () => {
+      const judge = new FormData(form).get('judge')
+      if (!room) {
+        await create(title.input.value, judge || 'standard')
+        return
+      }
+      const input = { expected_revision: prep.revision }
+      if (host && title.input.value !== prep.title) input.title = title.input.value
+      if (host && judge && judge !== prep.judge_style) input.judge_style = judge
+      if (shared.input.value !== (prep.common_text ?? '')) input.common_text = shared.input.value || null
+      if (opinion.input.value !== (prep.third_party?.text ?? '') ||
+          relationship.input.value !== (prep.third_party?.author_relationship ?? '')) {
+        if (opinion.input.value.trim() && !relationship.input.value.trim()) {
+          error.textContent = '제3자와의 관계를 알려 주세요.'
+          relationship.input.focus()
+          return
+        }
+        input.third_party = opinion.input.value.trim()
+          ? { text: opinion.input.value, author_relationship: relationship.input.value } : null
+      }
+      await patch(input)
+      form.dataset.dirty = '0'
+    })
+  })
+  return { dirty: () => form.dataset.dirty === '1' }
+}

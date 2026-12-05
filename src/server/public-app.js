@@ -1,0 +1,72 @@
+import { createServer } from 'node:https'
+import { readFile } from 'node:fs/promises'
+import { resolve, extname, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createPublicRouter } from './public-api/router.js'
+import { PublicError, send } from './public-api/common.js'
+import { createPublicRequestLimits } from './store/postgres/request-limits.js'
+
+const publicRoot = fileURLToPath(new URL('../../public/', import.meta.url))
+
+export async function createPublicApplication({ db, authorizeOperator = () => null,
+  evaluationMode = 'fixture', publicationReady = () => true, logger = () => {}, auditLogger, resolvePeer }) {
+  let origin
+  let server
+  const checkLimits = createPublicRequestLimits(db)
+  const api = createPublicRouter({ db, getOrigin: () => origin, authorizeOperator, publicationReady, checkLimits,
+    logger, auditLogger, resolvePeer })
+  const publicTypes = {
+    '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8',
+    '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2'
+  }
+  async function handle(request, response) {
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    response.setHeader('Referrer-Policy', 'no-referrer')
+    response.setHeader('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'")
+    try {
+      const url = new URL(request.url, origin)
+      if (url.origin !== origin) throw new PublicError('ACTION_FORBIDDEN')
+      if (url.pathname.startsWith('/api/')) return await api(request, response, url)
+      const relative = url.pathname === '/' || url.pathname === '/public' || url.pathname === '/moderation' ||
+        /^\/p\/[0-9a-f-]+$/i.test(url.pathname) ? 'index.html' : url.pathname.slice(1)
+      const target = resolve(publicRoot, relative)
+      const type = publicTypes[extname(target)]
+      if (request.method !== 'GET' || !target.startsWith(resolve(publicRoot) + sep) ||
+          !/^[a-z0-9][a-z0-9/.-]*$/.test(relative) || !type) throw new PublicError('NOT_FOUND')
+      let data
+      try { data = await readFile(target) } catch { throw new PublicError('NOT_FOUND') }
+      if (relative === 'index.html') {
+        data = data.toString('utf8')
+          .replace('data-evaluation-mode="fixture"', 'data-api-version="v2" data-evaluation-mode="' +
+            (evaluationMode === 'openai' ? 'openai' : 'fixture') + '"')
+          .replace('href="/app.css"', 'href="/design/public.css"')
+          .replace('src="/app.js"', 'src="/preparation/public-app.js"')
+      }
+      response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
+      response.end(data)
+    } catch (error) {
+      const status = error instanceof PublicError ? error.status : 503
+      if (!response.headersSent) send(response, { status, body: { code: status === 404 ? 'NOT_FOUND' : 'REQUEST_ERROR' } })
+      else response.end()
+    }
+  }
+  return {
+    listen(tls, port = 0) {
+      return new Promise((resolveUrl, reject) => {
+        server = createServer(tls, handle)
+        server.once('error', reject)
+        server.listen(port, '127.0.0.1', () => {
+          origin = 'https://127.0.0.1:' + server.address().port
+          resolveUrl(origin)
+        })
+      })
+    },
+    async close() {
+      if (server?.listening) await new Promise(done => {
+        server.close(done)
+        server.closeAllConnections()
+      })
+    }
+  }
+}

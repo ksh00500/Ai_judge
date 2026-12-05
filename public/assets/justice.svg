@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 235">
+  <title>눈을 가린 정의의 여신</title>
+  <ellipse cx="88" cy="219" rx="62" ry="6" fill="#b1945919"/>
+  <g fill="#eee6d5" stroke="#816836" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M57 87C42 79 42 56 49 40c7-17 34-24 49-8 11 10 11 24 7 42l-1 13-12-8H60Z" fill="#d9cbaa"/>
+    <path d="M61 78v17l-18 10-13 30-16 22 8 7 27-23 9-22-8 38-13 55h93l-13-46-8-41 16-23 25-38 9-30-7-9-7 5 2 8-10 23-29 38-13-9-8-2V78Z"/>
+    <path d="M55 47c-5 16 4 41 22 41 19 0 26-21 22-40-9-8-32-10-44-1Z" fill="#f5edde"/>
+    <path d="M51 51c14-5 37-3 51 1l-1 11c-16-4-32-3-50 0Z" fill="#ad8b47"/>
+    <path d="m51 61-13 12m14-11-7 14" fill="none"/>
+    <path d="M55 103c9 22 22 34 54 46M67 101c0 19 22 38 38 41M57 121c5 28 0 56-9 90m25-70-7 70m20-60 3 59m13-55c1 24 5 36 14 55M36 213h96m-104 6h112" fill="none"/>
+    <path d="m71 76 9 1" fill="none"/>
+  </g>
+</svg>

@@ -1,0 +1,4 @@
+services:
+  web:
+    volumes:
+      - ./ingress/public-moderation.js:/app/public/moderation/public-moderation.js:ro

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko" data-evaluation-mode="fixture">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3eb">
+  <title>AI Judge</title>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">본문 바로가기</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="wordmark" href="/" aria-label="AI Judge 홈">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v22M10 27h12M6 9h20M7 10l-4 8h8zm18 0-4 8h8z"/><path d="M3 18a4 4 0 0 0 8 0m10 0a4 4 0 0 0 8 0"/></svg>
+        <span>AI <strong>Judge</strong></span>
+      </a>
+      <div class="header-actions">
+        <span class="edition">가상 사건 검수</span>
+        <button class="secondary" id="logout" type="button" hidden>로그아웃</button>
+      </div>
+    </div>
+    <p class="shell error" id="logout-error" role="alert" hidden></p>
+  </header>
+  <p id="ai-data-notice" class="app-notice quiet" hidden>시험 모드입니다. 입력한 자료는 OpenAI로 전송되니 개인정보 없이 가상 사례만 입력해 주세요.</p>
+  <main id="main" class="shell"><p>사건을 불러오는 중이에요.</p></main>
+  <footer class="site-footer"><span>AI Judge</span><span id="mode-description">가상 사례와 고정 평가 응답으로 진행합니다.</span></footer>
+</body>
+</html>

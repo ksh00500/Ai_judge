@@ -1,0 +1,48 @@
+---
+server:
+  address: tcp://:9091/auth
+  tls:
+    key: /run/judgefight-service-tls/key.pem
+    certificate: /run/judgefight-service-tls/cert.pem
+
+log:
+  level: info
+
+authentication_backend:
+  password_reset:
+    disable: true
+  file:
+    path: /secrets/users.json
+    watch: true
+
+access_control:
+  default_policy: deny
+  rules:
+    - domain: judgefight.example.invalid
+      subject: "group:judgefight-operators"
+      policy: two_factor
+
+session:
+  name: judgefight_session
+  inactivity: 30m
+  expiration: 2h
+  remember_me: -1
+  cookies:
+    - domain: judgefight.example.invalid
+      authelia_url: https://judgefight.example.invalid/auth
+      default_redirection_url: https://judgefight.example.invalid/
+
+webauthn:
+  disable: true
+
+storage:
+  local:
+    path: /state/authelia.sqlite3
+notifier:
+  filesystem:
+    filename: /state/notifications.txt
+
+regulation:
+  max_retries: 4
+  find_time: 10m
+  ban_time: 15m

@@ -1,0 +1,13 @@
+CREATE VIEW audit_lifecycle_event WITH (security_barrier = true) AS
+SELECT happened_at AS occurred_at,
+       json_build_object('event','publication', 'occurred_at',happened_at,
+         'case_id',case_id, 'revision_id',revision_id, 'action',action) AS item
+  FROM publication_event
+ WHERE happened_at >= now() - interval '90 days'
+   AND action IN ('published','withdrawn','hidden','superseded')
+UNION ALL
+SELECT resolved_at AS occurred_at,
+       json_build_object('event','moderation', 'occurred_at',resolved_at,
+         'report_id',report_id, 'request_id',request_id, 'action',action) AS item
+  FROM moderation_action
+ WHERE resolved_at >= now() - interval '90 days';

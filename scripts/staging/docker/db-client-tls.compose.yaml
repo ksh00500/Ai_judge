@@ -1,0 +1,49 @@
+services:
+  db:
+    environment:
+      AI_JUDGE_STAGING_DB_CLIENT_TLS: "1"
+    volumes:
+      - ./pg_hba.client-tls.conf:/bootstrap/pg_hba.conf:ro
+      - ./secrets/db-client-tls/trust:/bootstrap/client-ca:ro
+
+  migrate:
+    env_file:
+      - ./secrets/db-client-tls/connection/migration.env
+    environment:
+      AI_JUDGE_STAGING_DB_CLIENT_TLS: "1"
+    volumes:
+      - ./secrets/db-client-tls/clients:/run/ai-judge/db-clients:ro
+
+  web:
+    env_file:
+      - ./secrets/db-client-tls/connection/web.env
+    volumes:
+      - ./secrets/db-client-tls/clients/ajstage_web:/run/ai-judge/db-clients/ajstage_web:ro
+
+  worker:
+    env_file:
+      - ./secrets/db-client-tls/connection/worker.env
+    volumes:
+      - ./secrets/db-client-tls/clients/ajstage_worker:/run/ai-judge/db-clients/ajstage_worker:ro
+
+  audit:
+    volumes:
+      - type: bind
+        source: ./secrets/db-client-tls/connection/audit.env
+        target: /run/ai-judge/audit.env
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./secrets/db-client-tls/clients/ajstage_audit:/run/ai-judge/db-clients/ajstage_audit:ro
+
+  retention:
+    env_file:
+      - path: ./secrets/db-client-tls/connection/retention.env
+        required: false
+    volumes:
+      - type: bind
+        source: ./secrets/db-client-tls/clients/ajstage_retention
+        target: /run/ai-judge/db-clients/ajstage_retention
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,59 @@
+body {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 24px;
+}
+
+.invite-card {
+  width: min(100%, 28rem);
+  padding: clamp(24px, 6vw, 42px);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--gold);
+  background: var(--ink);
+}
+
+.invite-brand {
+  display: block;
+  margin-bottom: 20px;
+  color: var(--gold);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: .06em;
+}
+
+.invite-card h1 {
+  margin-bottom: 26px;
+  font-size: clamp(1.45rem, 5vw, 2rem);
+}
+
+.invite-card form {
+  display: grid;
+  gap: 10px;
+}
+
+.invite-card input,
+.invite-card button {
+  min-height: 48px;
+  border: 1px solid var(--rule);
+  padding: 10px 12px;
+}
+
+.invite-card input {
+  min-width: 0;
+  background: var(--deep);
+  color: var(--light);
+}
+
+.invite-card button {
+  margin-top: 6px;
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--deep);
+  font-weight: 800;
+}
+
+#invite-error {
+  margin: 0;
+  color: var(--danger);
+}

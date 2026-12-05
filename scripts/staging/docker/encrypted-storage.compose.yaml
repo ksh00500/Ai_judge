@@ -1,0 +1,17 @@
+services:
+  db:
+    entrypoint: ["sh", "/bootstrap/db-encrypted-entrypoint.sh"]
+    environment:
+      PGDATA: /var/lib/postgresql/18/docker
+    volumes:
+      - type: bind
+        source: ${AI_JUDGE_STAGING_ENCRYPTED_PGDATA:?Set this to the prepared PostgreSQL directory on the unlocked LUKS2 volume}
+        target: /var/lib/postgresql
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./db-encrypted-entrypoint.sh
+        target: /bootstrap/db-encrypted-entrypoint.sh
+        read_only: true
+        bind:
+          create_host_path: false
