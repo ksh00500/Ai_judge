@@ -2,7 +2,7 @@
 
 친구와 가벼운 주제로 의견을 겨루는 두 사람용 웹 게임입니다. 양쪽이 첫 의견을 입력하고 준비하면 60초 공방이 시작됩니다. 보낸 문장은 각자의 저울 접시에 쌓이고, 15초 검토 뒤에는 두 사람이 같은 판결 비율과 판단 이유를 봅니다. 기본 판사, 방구석 게이머 판사, 탐정 판사는 같은 기준으로 평가하고 말투를 다르게 씁니다.
 
-[서비스](https://judgefight.keyda.site) · [공개 인계서](DOCS/ai-judge/public-handoff.md) · [인계서 PDF](DOCS/ai-judge/public-handoff.pdf)
+[서비스](https://judgefight.keyda.site) · [참가자 안내](DOCS/ai-judge/participant-guide.md) · [참가자 안내 PDF](DOCS/ai-judge/participant-guide.pdf) · [공개 인계서](DOCS/ai-judge/public-handoff.md) · [인계서 PDF](DOCS/ai-judge/public-handoff.pdf)
 
 ## 로컬에서 실행
 
