@@ -28,6 +28,7 @@ async function flow() {
     const cited = snapshot.evidence.find(item => item.seq === 3 && item.submitted_by === 'A')
     if (mode === 'provisional' && cited) {
       result.scores.a[0] = { ...result.scores.a[0], value: 4, ref_ids: [cited.ref_id] }
+      result.evidence_gaps = ['가상 실험 자료의 적용 범위는 지금 주제까지예요.']
     }
     return result
   } })

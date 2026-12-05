@@ -92,12 +92,16 @@ export function presentVerdict(value, style) {
 function standoutMessages(scores, evidence, previous) {
   const highlighted = new Set(previous)
   const candidates = { A: [], B: [] }
+  const sides = new Map(evidence.filter(item => item.kind === 'message')
+    .map(item => [item.ref_id, item.submitted_by]))
   for (const message of evidence) {
     if (message.kind !== 'message' || !Number.isSafeInteger(message.seq) ||
         highlighted.has(message.seq) || !Object.hasOwn(candidates, message.submitted_by)) continue
     const rubric = scores[message.submitted_by.toLowerCase()]
-    const attributed = rubric.map(score => score.ref_ids.length === 1 && score.ref_ids[0] === message.ref_id
-      ? score.value : 0)
+    const attributed = rubric.map(score => {
+      const sideRefs = score.ref_ids.filter(ref => sides.get(ref) === message.submitted_by)
+      return sideRefs.length === 1 && sideRefs[0] === message.ref_id ? score.value : 0
+    })
     if (!attributed.includes(4) && attributed.filter(value => value >= 3).length < 2) continue
     candidates[message.submitted_by].push({
       seq: message.seq, support: attributed.reduce((sum, value, index) => sum + value * weights[index], 0)
@@ -121,8 +125,7 @@ export function provisionalJudgment(raw, snapshot, style, { previousHighlights }
     strength: strength < .1 ? 0 : strength,
     evaluated_through_seq: snapshot.evaluated_through_seq,
     ...(previousHighlights && {
-      highlighted_seqs: value.evidence_gaps.length ? previousHighlights
-        : standoutMessages(value.scores, snapshot.evidence, previousHighlights)
+      highlighted_seqs: standoutMessages(value.scores, snapshot.evidence, previousHighlights)
     }),
     comment: value.issues[0] ? label + ' · ' + value.issues[0].title : '현재 검토 중이에요.'
   }
