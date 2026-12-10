@@ -4,7 +4,7 @@ import { addMs, constantMatch, digestToken, fields, isText, isToken, isUuid, one
 import { newPreparation, participantCookie, preparationOf, readSession, requireParticipant, roomById,
   roomView } from '../store/postgres/participants.js'
 import { addEvent, appendMessage } from '../store/postgres/debate.js'
-import { PUBLIC_ROUND_MS } from '../../shared/contracts/protocol.js'
+import { DEFAULT_PUBLIC_ROUND_SECONDS, LEGACY_PUBLIC_ROUND_SECONDS, PUBLIC_ROUND_CHOICES } from '../../shared/contracts/protocol.js'
 
 const PUBLIC_ROOM_WINDOW_MS = 86_400_000
 
@@ -32,20 +32,27 @@ export async function createCase(ctx) {
   const now = await ctx.now()
   const owner = await readSession(client, request, now)
   requireValue(owner, 'SESSION_REQUIRED')
-  fields(input, ['create_id', 'title'], ['listed_publicly'])
+  fields(input, ['create_id', 'title'], ['listed_publicly', 'round_seconds'])
   const listedPublicly = Object.hasOwn(input, 'listed_publicly') ? input.listed_publicly : false
-  requireValue(isUuid(input.create_id) && isText(input.title, 100) && typeof listedPublicly === 'boolean')
+  const explicitDuration = Object.hasOwn(input, 'round_seconds')
+  const roundSeconds = explicitDuration ? input.round_seconds : DEFAULT_PUBLIC_ROUND_SECONDS
+  requireValue(isUuid(input.create_id) && isText(input.title, 100) && typeof listedPublicly === 'boolean' &&
+    PUBLIC_ROUND_CHOICES.includes(roundSeconds))
   const created = await one(client, 'INSERT INTO debate_case (id,owner_id,create_id,create_title,created_at,listed_publicly) ' +
     'VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (owner_id, create_id) DO NOTHING RETURNING *',
   [randomUUID(), owner, input.create_id, input.title, new Date(now), listedPublicly])
   if (!created) {
     const prior = await one(client, 'SELECT * FROM debate_case WHERE owner_id=$1 AND create_id=$2',
       [owner, input.create_id])
-    requireValue(prior.create_title === input.title && prior.listed_publicly === listedPublicly, 'STATE_CONFLICT')
+    const initial = await one(client, 'SELECT data FROM preparation_revision WHERE case_id=$1 AND revision=1',
+      [prior.id])
+    const legacyReplay = !explicitDuration && initial?.data.round_seconds === undefined
+    requireValue(initial && prior.create_title === input.title && prior.listed_publicly === listedPublicly &&
+      (legacyReplay || (initial.data.round_seconds ?? LEGACY_PUBLIC_ROUND_SECONDS) === roundSeconds), 'STATE_CONFLICT')
     return reply(200, await roomView(client, prior, 'A', now))
   }
   await client.query("INSERT INTO participant VALUES ($1,'A',$2)", [created.id, owner])
-  await client.query('INSERT INTO preparation_revision VALUES ($1,1,$2)', [created.id, newPreparation(input.title)])
+  await client.query('INSERT INTO preparation_revision VALUES ($1,1,$2)', [created.id, newPreparation(input.title, roundSeconds)])
   return reply(201, await roomView(client, created, 'A', now))
 }
 
@@ -117,6 +124,7 @@ export async function casePreparation(ctx) {
   if (ctx.method === 'GET') return reply(200, await roomView(client, room, side, now))
   if (tail === '/invite') return issueInvite(ctx, room, side, now)
   const prep = await preparationOf(client, room)
+  const roundSeconds = prep.round_seconds ?? LEGACY_PUBLIC_ROUND_SECONDS
   const current = () => roomView(client, room, side, now)
   if (tail === '/readiness/me') {
     fields(input, ['preparation_revision', 'ready'], ['opening_text'])
@@ -146,13 +154,14 @@ export async function casePreparation(ctx) {
       prep.confirmed[side] = input.confirmed
       prep.ready = { A: false, B: false }
     } else {
-      fields(input, ['expected_revision'], ['title', 'judge_style', 'third_party', 'common_text'])
+      fields(input, ['expected_revision'], ['title', 'judge_style', 'third_party', 'common_text', 'round_seconds'])
       requireValue(positiveInt(input.expected_revision))
       requireValue(input.expected_revision === prep.revision, 'REVISION_CONFLICT')
-      if ('title' in input || 'judge_style' in input) requireValue(side === 'A', 'ACTION_FORBIDDEN')
+      if ('title' in input || 'judge_style' in input || 'round_seconds' in input) requireValue(side === 'A', 'ACTION_FORBIDDEN')
       if ('title' in input) requireValue(isText(input.title, 100))
       if ('judge_style' in input) requireValue(['standard', 'gamer', 'detective'].includes(input.judge_style))
       if ('common_text' in input) requireValue(input.common_text === null || isText(input.common_text, 4000))
+      if ('round_seconds' in input) requireValue(PUBLIC_ROUND_CHOICES.includes(input.round_seconds))
       let third = input.third_party
       if (third != null) {
         fields(third, ['text', 'author_relationship'])
@@ -160,13 +169,16 @@ export async function casePreparation(ctx) {
         third = { text: third.text, author_relationship: third.author_relationship, submitted_by: side }
       }
       const next = { ...prep }
-      for (const key of ['title', 'judge_style', 'common_text']) if (key in input) next[key] = input[key]
+      for (const key of ['title', 'judge_style', 'common_text', 'round_seconds']) if (key in input) next[key] = input[key]
       if ('third_party' in input) next.third_party = third
       const sameThird = next.third_party?.text === prep.third_party?.text &&
         next.third_party?.author_relationship === prep.third_party?.author_relationship &&
         next.third_party?.submitted_by === prep.third_party?.submitted_by
       if (next.title === prep.title && next.judge_style === prep.judge_style &&
-          next.common_text === prep.common_text && sameThird) return reply(200, await current())
+          (next.round_seconds ?? LEGACY_PUBLIC_ROUND_SECONDS) === roundSeconds &&
+          next.common_text === prep.common_text && sameThird) {
+        return reply(200, await current())
+      }
       if (next.common_text !== prep.common_text) {
         next.common_revision += 1
         next.confirmed = { A: false, B: false }
@@ -184,7 +196,7 @@ export async function casePreparation(ctx) {
   if (prep.ready.A && prep.ready.B) {
     room.phase = 'live'
     room.started_at = new Date(now)
-    room.deadline_at = addMs(now, PUBLIC_ROUND_MS)
+    room.deadline_at = addMs(now, roundSeconds * 1000)
     await client.query("UPDATE debate_case SET phase='live',started_at=$2,deadline_at=$3 WHERE id=$1",
       [room.id, room.started_at, room.deadline_at])
     await addEvent(client, room, 'debate.started', { started_at: room.started_at, deadline_at: room.deadline_at }, now)

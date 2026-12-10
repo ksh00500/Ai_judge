@@ -61,11 +61,13 @@ export async function publicFixture({ liveClock = false, provider, maxConcurrent
       }
     }
 
-    async function room(title = '피자 마지막 조각') {
+    async function room(title = '피자 마지막 조각', roundSeconds = 60) {
       const a = browser()
       const b = browser()
       await Promise.all([a.send('/session', { method: 'POST' }), b.send('/session', { method: 'POST' })])
-      const created = await a.send('/cases', { method: 'POST', body: { create_id: randomUUID(), title } })
+      const body = { create_id: randomUUID(), title }
+      if (roundSeconds !== null) body.round_seconds = roundSeconds
+      const created = await a.send('/cases', { method: 'POST', body })
       assert.equal(created.status, 201)
       const base = '/c/' + created.data.case_id
       const invite = await a.send(base + '/invite', { method: 'POST' })

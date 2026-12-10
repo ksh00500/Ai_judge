@@ -116,10 +116,17 @@ test('an installed database carries unsettled participant reservations across th
   await f.db.transaction(async client => {
     // Reconstruct the installed schema immediately before migration 017.
     await client.query('ALTER TABLE debate_case DROP COLUMN listed_publicly')
+    await client.query(`ALTER TABLE debate_case DROP CONSTRAINT debate_case_round_duration_check,
+      ADD CONSTRAINT debate_case_round_duration_check
+        CHECK ((phase='preparing' AND started_at IS NULL AND deadline_at IS NULL) OR
+          (phase<>'preparing' AND started_at IS NOT NULL AND deadline_at IS NOT NULL
+            AND deadline_at-started_at IN (interval '30 seconds', interval '60 seconds')))`)
     await client.query('DROP TABLE ai_participant_meter')
-    await client.query("DELETE FROM applied_migration WHERE name IN ('017_participant_meter.sql','018_public_waiting_rooms.sql')")
+    await client.query("DELETE FROM applied_migration WHERE name >= '017_participant_meter.sql'")
   })
-  assert.deepEqual(await migrateDatabase(f.db), ['017_participant_meter.sql', '018_public_waiting_rooms.sql'])
+  assert.deepEqual(await migrateDatabase(f.db), [
+    '017_participant_meter.sql', '018_public_waiting_rooms.sql', '019_configurable_round_duration.sql'
+  ])
   assert.equal((await first.a.send(first.base)).data.listed_publicly, false)
   const { rows } = await f.db.query('SELECT input_tokens, output_tokens FROM ai_participant_meter WHERE ledger_id=$1', [id])
   assert.deepEqual(rows, [{ input_tokens: 96_000, output_tokens: 2000 }, { input_tokens: 96_000, output_tokens: 2000 }])

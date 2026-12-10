@@ -1,4 +1,5 @@
 import { addMs, cookieToken, one, requireValue } from '../../public-api/common.js'
+import { LEGACY_PUBLIC_ROUND_SECONDS } from '../../../shared/contracts/protocol.js'
 
 export const participantCookie = '__Host-ajv2'
 
@@ -28,13 +29,16 @@ export async function preparationOf(client, room) {
   return row.data
 }
 
-export function newPreparation(title) {
-  return { revision: 1, title, judge_style: 'standard', third_party: null, common_text: null, common_revision: 0,
-    confirmed: { A: false, B: false }, ready: { A: false, B: false } }
+export function newPreparation(title, roundSeconds) {
+  return { revision: 1, title, round_seconds: roundSeconds, judge_style: 'standard', third_party: null,
+    common_text: null, common_revision: 0, confirmed: { A: false, B: false }, ready: { A: false, B: false } }
 }
 
 export async function roomView(client, room, side, now) {
   const { opening, ...preparation } = await preparationOf(client, room)
+  preparation.round_seconds = room.started_at && room.deadline_at
+    ? (room.deadline_at.getTime() - room.started_at.getTime()) / 1000
+    : preparation.round_seconds ?? LEGACY_PUBLIC_ROUND_SECONDS
   if (room.phase === 'preparing') {
     preparation.ready = {
       A: Boolean(preparation.ready.A && opening?.A),

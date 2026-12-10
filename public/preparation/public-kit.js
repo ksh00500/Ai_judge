@@ -92,7 +92,7 @@ export function dialog(title, body, opener = document.activeElement) {
 
 export function timeDisplay(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000))
-  return '00:' + String(seconds).padStart(2, '0')
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
 export function impact(parent, label, { kind, side } = {}) {

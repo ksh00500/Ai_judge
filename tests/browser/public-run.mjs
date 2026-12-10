@@ -42,6 +42,7 @@ async function flow() {
     const visitor = watch(await outsider.newPage())
     await a.goto(f.origin)
     await a.getByRole('button',{name:'피자 마지막 조각'}).click()
+    await a.getByRole('combobox',{name:'공방 시간'}).selectOption('60')
     await a.getByRole('button',{name:'방 만들기'}).click()
     await a.getByRole('button',{name:'친구 초대 링크 만들기'}).click()
     const invitation = await a.getByLabel('친구에게 보낼 주소').inputValue()

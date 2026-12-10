@@ -1,5 +1,7 @@
 export const ROUND_MS = 30_000
-export const PUBLIC_ROUND_MS = 60_000
+export const PUBLIC_ROUND_CHOICES = Object.freeze([60, 120, 180, 240, 300])
+export const DEFAULT_PUBLIC_ROUND_SECONDS = 180
+export const LEGACY_PUBLIC_ROUND_SECONDS = 60
 export const PROFILE = 'fixture-v1'
 export const STYLES = ['standard', 'gamer', 'detective']
 export const iso = time => new Date(time).toISOString()

@@ -3,9 +3,14 @@ import { addMs, one } from '../../public-api/common.js'
 import { addEvent, snapshotAt } from './debate.js'
 import { roomById, preparationOf } from './participants.js'
 import { publicFallbackVerdict } from '../../judgment/judgment.js'
-import { PUBLIC_ROUND_MS } from '../../../shared/contracts/protocol.js'
+import { LEGACY_PUBLIC_ROUND_SECONDS, PUBLIC_ROUND_CHOICES, ROUND_MS } from '../../../shared/contracts/protocol.js'
 
 const provisionalTimeoutMs = 12_000
+const legacySchedule = [6, 14, 22].map((offset, index) => [ROUND_MS / 1000, index + 1, offset])
+const schedules = [...legacySchedule, ...PUBLIC_ROUND_CHOICES.flatMap(duration =>
+  [6, 22, 41].map((offset, index) => [duration, index + 1, offset * duration / LEGACY_PUBLIC_ROUND_SECONDS]))]
+const provisionalScheduleSql = schedules.map(row => '(' + row.join(',') + ')').join(',')
+const provisionalWindowMs = (Math.max(...schedules.map(([, , offset]) => offset)) + 1) * 1000
 
 export async function claimFinal(db) {
   return db.transaction(async client => {
@@ -57,28 +62,29 @@ export async function finishFinal(db, job, result) {
 export async function claimProvisional(db) {
   return db.transaction(async client => {
     const now = await db.now(client)
-    const { rows } = await client.query("SELECT * FROM debate_case WHERE phase='live' AND last_seq>0 " +
-      "AND started_at BETWEEN $1 AND $2 AND (NOT EXISTS (SELECT 1 FROM provisional_slot p " +
-      "WHERE p.case_id=debate_case.id AND p.lease_until>$3 " +
-      "AND p.through_seq>coalesce((debate_case.provisional->>'evaluated_through_seq')::integer,0))) " +
-      "AND NOT EXISTS (SELECT 1 FROM provisional_slot p " +
-      "WHERE p.case_id=debate_case.id AND p.through_seq>=debate_case.last_seq) ORDER BY started_at LIMIT 32 FOR UPDATE SKIP LOCKED",
-    [addMs(now, -42_000), addMs(now, -6000), new Date(now)])
-    for (const room of rows) {
-      const elapsed = now - room.started_at.getTime()
-      const duration = room.deadline_at.getTime() - room.started_at.getTime()
-      const times = duration >= PUBLIC_ROUND_MS ? [6000, 22000, 41000] : [6000, 14000, 22000]
-      const index = times.findIndex(time => elapsed >= time && elapsed < time + 1000)
-      if (index < 0) continue
-      const expires = Math.min(now + provisionalTimeoutMs, room.deadline_at.getTime())
-      const slot = await one(client, 'INSERT INTO provisional_slot VALUES ($1,$2,$3,$4) ' +
-        'ON CONFLICT DO NOTHING RETURNING position', [room.id, index + 1, room.last_seq, new Date(expires)])
-      if (!slot) continue
-      const prep = await preparationOf(client, room)
-      return { caseId: room.id, position: slot.position, snapshot: await snapshotAt(client, room),
-        style: prep.judge_style, expires, previousHighlights: room.provisional?.highlighted_seqs ?? [] }
-    }
-    return null
+    const room = await one(client, `
+      SELECT c.*, schedule.position FROM debate_case c
+      JOIN (VALUES ${provisionalScheduleSql}) AS schedule(seconds, position, offset_seconds)
+        ON c.deadline_at=c.started_at+make_interval(secs=>schedule.seconds)
+        AND c.started_at<=$1::timestamptz-make_interval(secs=>schedule.offset_seconds)
+        AND c.started_at>$1::timestamptz-make_interval(secs=>schedule.offset_seconds+1)
+      WHERE c.phase='live' AND c.last_seq>0 AND c.deadline_at>$1 AND c.started_at BETWEEN $2 AND $3
+        AND NOT EXISTS (
+          SELECT 1 FROM provisional_slot p WHERE p.case_id=c.id AND (
+            p.position=schedule.position OR p.through_seq>=c.last_seq OR
+            (p.lease_until>$1 AND p.through_seq>coalesce((c.provisional->>'evaluated_through_seq')::integer,0))
+          )
+        )
+      ORDER BY c.started_at, c.id LIMIT 1 FOR UPDATE OF c SKIP LOCKED
+    `, [new Date(now), addMs(now, -provisionalWindowMs), addMs(now, -6000)])
+    if (!room) return null
+    const expires = Math.min(now + provisionalTimeoutMs, room.deadline_at.getTime())
+    const slot = await one(client, 'INSERT INTO provisional_slot VALUES ($1,$2,$3,$4) ' +
+      'ON CONFLICT DO NOTHING RETURNING position', [room.id, room.position, room.last_seq, new Date(expires)])
+    if (!slot) return null
+    const prep = await preparationOf(client, room)
+    return { caseId: room.id, position: slot.position, snapshot: await snapshotAt(client, room),
+      style: prep.judge_style, expires, previousHighlights: room.provisional?.highlighted_seqs ?? [] }
   })
 }
 

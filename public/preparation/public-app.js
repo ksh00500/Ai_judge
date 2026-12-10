@@ -237,9 +237,10 @@ async function participant() {
         await api('/c/' + encodeURIComponent(id) + '/join-public', 'POST', {})
         await enterCase(id)
       }),
-      create: (title, judge, listedPublicly) => enter(async () => {
-        if (!freshCreate || freshCreate.title !== title || freshCreate.listed_publicly !== listedPublicly) {
-          freshCreate = { title, listed_publicly: listedPublicly, create_id: crypto.randomUUID() }
+      create: (title, judge, listedPublicly, roundSeconds) => enter(async () => {
+        if (!freshCreate || freshCreate.title !== title || freshCreate.listed_publicly !== listedPublicly ||
+            freshCreate.round_seconds !== roundSeconds) {
+          freshCreate = { title, listed_publicly: listedPublicly, round_seconds: roundSeconds, create_id: crypto.randomUUID() }
         }
         const created = await api('/cases', 'POST', freshCreate)
         const createdBase = '/c/' + created.case_id

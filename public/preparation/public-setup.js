@@ -1,6 +1,27 @@
 import { action, el, errorNote, field, heading, judgeImage, judgeNames, link } from './public-kit.js'
 import { showPublicRooms } from './public-rooms.js'
 
+const roundOptions = [60, 120, 180, 240, 300]
+const roundLabel = seconds => seconds % 60 === 0 ? `${seconds / 60}분` : `${seconds}초`
+
+function roundSetting(seconds, host) {
+  if (!host) {
+    const display = el('p', 'field', '공방 시간 ')
+    display.append(el('strong', '', roundLabel(seconds)))
+    return { content: display }
+  }
+  const label = el('label', 'field', '공방 시간')
+  const select = el('select', 'fill')
+  for (const duration of roundOptions) {
+    const option = el('option', '', roundLabel(duration))
+    option.value = String(duration)
+    select.append(option)
+  }
+  select.value = String(seconds)
+  label.append(select)
+  return { content: label, select }
+}
+
 function radios(chosen, locked) {
   const box = el('fieldset')
   box.append(el('legend', '', '이번 판의 판사'))
@@ -25,8 +46,10 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
   root.replaceChildren()
   const prep = room?.preparation
   const host = !room || room.my_side === 'A'
+  const seconds = room ? prep.round_seconds ?? 60 : 180
+  const round = roundSetting(seconds, host)
   heading(root, room ? room.title : '친구와 한 판 열기', room ? '공방 준비' : '',
-    room ? '두 사람이 첫 의견을 보내면 60초 공방이 시작돼요.' :
+    room ? `두 사람이 첫 의견을 보내면 ${roundLabel(seconds)} 공방이 시작돼요.` :
       '대기 중인 공방에 입장하거나 새로운 공방을 열어요.', false)
   const form = el('form', 'two-col lobby')
   const roster = el('section', 'panel lobby-roster')
@@ -54,6 +77,7 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
     option.append(visibility, detail)
     content.append(option)
   }
+  content.append(round.content)
   const error = errorNote()
   const shared = field('둘 다 인정하는 내용', { area: true, value: prep?.common_text, max: 4000 })
   const opinion = field('제3자 의견', { area: true, value: prep?.third_party?.text, max: 4000 })
@@ -133,13 +157,15 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
     event.preventDefault()
     void perform(async () => {
       const judge = new FormData(form).get('judge')
+      const duration = Number(round.select?.value ?? seconds)
       if (!room) {
-        await create(title.input.value, judge || 'standard', visibility.checked)
+        await create(title.input.value, judge || 'standard', visibility.checked, duration)
         return
       }
       const input = { expected_revision: prep.revision }
       if (host && title.input.value !== prep.title) input.title = title.input.value
       if (host && judge && judge !== prep.judge_style) input.judge_style = judge
+      if (host && duration !== seconds) input.round_seconds = duration
       if (shared.input.value !== (prep.common_text ?? '')) input.common_text = shared.input.value || null
       if (opinion.input.value !== (prep.third_party?.text ?? '') ||
           relationship.input.value !== (prep.third_party?.author_relationship ?? '')) {
