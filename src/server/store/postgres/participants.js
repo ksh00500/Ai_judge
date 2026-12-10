@@ -48,6 +48,7 @@ export async function roomView(client, room, side, now) {
     : null
   return {
     case_id: room.id, title: preparation.title, my_side: side, b_joined: Boolean(b), phase: room.phase,
+    listed_publicly: room.listed_publicly,
     preparation, my_opening_text: opening?.[side] ?? null,
     server_now: new Date(now), started_at: room.started_at, deadline_at: room.deadline_at,
     last_message_seq: room.last_seq, last_event_id: room.last_event, provisional: room.provisional,

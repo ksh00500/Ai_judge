@@ -1,4 +1,5 @@
 import { action, el, errorNote, field, heading, judgeImage, judgeNames, link } from './public-kit.js'
+import { showPublicRooms } from './public-rooms.js'
 
 function radios(chosen, locked) {
   const box = el('fieldset')
@@ -19,12 +20,14 @@ function radios(chosen, locked) {
   return box
 }
 
-export function showPublicSetup(root, { room, create, patch, invite, confirm, ready, openingDraft, editOpening }) {
+export function showPublicSetup(root, { room, create, patch, invite, confirm, ready, openingDraft, editOpening,
+  listRooms, joinRoom }) {
   root.replaceChildren()
   const prep = room?.preparation
   const host = !room || room.my_side === 'A'
   heading(root, room ? room.title : '친구와 한 판 열기', room ? '공방 준비' : '',
-    room ? '두 사람이 첫 의견을 보내면 60초 공방이 시작돼요.' : '판사를 고르고 두 사람이 다룰 주제를 정해요.', false)
+    room ? '두 사람이 첫 의견을 보내면 60초 공방이 시작돼요.' :
+      '대기 중인 공방에 입장하거나 새로운 공방을 열어요.', false)
   const form = el('form', 'two-col lobby')
   const roster = el('section', 'panel lobby-roster')
   roster.append(radios(prep?.judge_style ?? 'standard', !host))
@@ -33,12 +36,23 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
   const title = field('공방 주제', { value: prep?.title, max: 100, required: true })
   title.input.disabled = !host
   content.append(title.label)
+  const visibility = el('input')
+  visibility.type = 'checkbox'
   if (!room) {
     const examples = el('div', 'actions')
     for (const sample of ['피자 마지막 조각', '간식 보관 장소', '약속 시간']) {
       examples.append(action(sample, () => { title.input.value = sample; title.input.focus() }, true))
     }
     content.append(examples)
+    const option = el('label', 'room-visibility')
+    const detail = el('span', 'room-visibility-detail')
+    const help = el('small', 'room-visibility-help', '공개 목록에 주제가 표시돼요.')
+    help.id = 'room-visibility-help'
+    detail.append(el('strong', '', '공개 방으로 열기'), help)
+    visibility.setAttribute('aria-label', '공개 방으로 열기')
+    visibility.setAttribute('aria-describedby', help.id)
+    option.append(visibility, detail)
+    content.append(option)
   }
   const error = errorNote()
   const shared = field('둘 다 인정하는 내용', { area: true, value: prep?.common_text, max: 4000 })
@@ -61,6 +75,7 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
       content.append(status, check)
     }
     if (host && !room.b_joined) {
+      if (room.listed_publicly) content.append(el('p', 'room-listing-note', '공개 방 목록에 표시 중'))
       const share = el('div', 'invite-details')
       buttons.append(action('친구 초대 링크 만들기', () => perform(async () => {
         const url = await invite()
@@ -98,6 +113,8 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
   buttons.prepend(submit)
   content.append(buttons, error, link('공개 판결 보기', '/public'))
   form.append(roster, content)
+  const directory = !room && showPublicRooms({ listRooms, joinRoom, createForm: () => title.input.focus() })
+  if (directory) root.append(directory.panel)
   root.append(form)
 
   let busy = false
@@ -117,7 +134,7 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
     void perform(async () => {
       const judge = new FormData(form).get('judge')
       if (!room) {
-        await create(title.input.value, judge || 'standard')
+        await create(title.input.value, judge || 'standard', visibility.checked)
         return
       }
       const input = { expected_revision: prep.revision }
@@ -138,5 +155,5 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
       form.dataset.dirty = '0'
     })
   })
-  return { dirty: () => form.dataset.dirty === '1' }
+  return { dirty: () => form.dataset.dirty === '1', stop: () => directory?.stop() }
 }

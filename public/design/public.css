@@ -380,6 +380,31 @@ h1[tabindex]:focus-visible{outline:2px dashed #b3c5af;outline-offset:6px}
 .lobby-start{margin-top:23px}
 @media (max-width:760px){.lobby{grid-template-columns:1fr}.lobby-roster .judge-option img{height:clamp(88px,27vw,170px)}}
 
+.waiting-rooms{margin-bottom:24px;padding:clamp(15px,2.4vw,26px);border:1px solid #7d7457;
+  background:linear-gradient(126deg,#203532,var(--frame) 75%);box-shadow:4px 4px #403729}
+.waiting-rooms-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.waiting-rooms-header h2{margin:0;color:var(--light)}
+.waiting-rooms-controls{display:flex;flex-wrap:wrap;gap:8px}
+.waiting-rooms-status{color:var(--muted);margin:9px 0 0}
+.waiting-rooms .error-note{color:var(--danger);margin:8px 0 0}
+.waiting-room-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:9px;
+  list-style:none;margin:11px 0 0;padding:3px;max-height:260px;overflow-y:auto}
+.waiting-room-list:empty{display:none}
+.waiting-room{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;border:1px solid #64786d;background:#12221f;color:var(--light);padding:9px 12px;text-align:left}
+.waiting-room:hover{border-color:var(--gold);background:#2b433a}
+.waiting-room:focus-visible{outline-offset:-3px}
+.waiting-room-topic{min-width:0;line-height:1.4;font-weight:800;overflow-wrap:anywhere;word-break:keep-all}
+.waiting-room-join{flex:none;font-weight:900;font-size:14px;color:var(--gold)}
+.waiting-rooms [aria-disabled=true]{cursor:wait;opacity:.7}
+.room-visibility{display:flex;align-items:center;gap:10px;min-height:44px;padding:9px 11px;
+  margin-block:14px;border:1px solid #9b8a67;color:var(--print);cursor:pointer}
+.room-visibility:has(:checked){background:#e1edcd;border-color:#52775b}
+.room-visibility input{flex:none;width:19px;height:19px;margin:0;accent-color:#245343;color-scheme:light}
+.room-visibility-detail{display:grid;gap:2px}
+.room-visibility-help{font-size:13px;color:var(--paper-muted)}
+.room-listing-note{color:#28543d;font-weight:800;margin-bottom:8px}
+
 /* The case title and the timepiece share the centerline. */
 .case-title{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:center;text-align:center;gap:0}
 .case-title>div{width:min(100%,60rem)}

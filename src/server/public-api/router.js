@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { bodyOf, isUuid, PublicError, requireValue, send } from './common.js'
-import { casePreparation, createCase, sessionRequest } from './preparation.js'
+import { casePreparation, createCase, listPublicRooms, sessionRequest } from './preparation.js'
 import { caseMessages } from './debate.js'
 import { openPublicEvents } from './events.js'
 import { caseVerdict } from './verdict.js'
@@ -12,6 +12,7 @@ import { recoveryReady } from '../store/postgres/recovery.js'
 
 const caseRoutes = new Map([
   ['GET ', casePreparation], ['POST /invite', casePreparation], ['POST /join', casePreparation],
+  ['POST /join-public', casePreparation],
   ['PATCH /preparation', casePreparation], ['PUT /common-confirmation/me', casePreparation],
   ['PUT /readiness/me', casePreparation], ['GET /messages', caseMessages], ['POST /messages', caseMessages],
   ['GET /verdict', caseVerdict], ['POST /verdict/retry', caseVerdict],
@@ -26,6 +27,7 @@ function routes(method, path) {
     return { action: sessionRequest, tail: path.slice(8) }
   }
   if (method === 'POST' && path === '/cases') return { action: createCase }
+  if (method === 'GET' && path === '/rooms') return { action: listPublicRooms }
   if (method === 'GET' && path === '/public/verdicts') return { action: publicVerdicts }
   const c = /^\/c\/([^/]+)(.*)$/.exec(path)
   if (c && isUuid(c[1])) {
@@ -65,7 +67,8 @@ export function createPublicRouter({ db, getOrigin, authorizeOperator, publicati
       requireValue(route.action, 'NOT_FOUND')
       if (route.action === sessionRequest) authentication = route.tail ? 'session_logout' : 'session_start'
       if (route.tail === '/invite') authentication = 'invite_issue'
-      if (route.tail === '/join') authentication = 'participant_join'
+      const joining = route.tail === '/join' || route.tail === '/join-public'
+      if (joining) authentication = 'participant_join'
       if (route.action === recoveryRoute) {
         if (route.tail.endsWith('/issue')) authentication = 'recovery_issue'
         if (route.tail.endsWith('/confirm')) authentication = 'recovery_confirm'
@@ -79,7 +82,7 @@ export function createPublicRouter({ db, getOrigin, authorizeOperator, publicati
       if (route.action === sessionRequest && !route.tail) limits.push(['session'])
       if (route.action === createCase) limits.push(['case-create'])
       if (route.tail === '/invite') limits.push(['invite', route.caseId])
-      if (route.tail === '/join' || route.action === recoveryRoute || route.publicId && modifying) {
+      if (joining || route.action === recoveryRoute || route.publicId && modifying) {
         limits.push(['join', route.caseId])
       }
       await checkLimits(limits, peer, request)

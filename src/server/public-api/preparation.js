@@ -6,6 +6,8 @@ import { newPreparation, participantCookie, preparationOf, readSession, requireP
 import { addEvent, appendMessage } from '../store/postgres/debate.js'
 import { PUBLIC_ROUND_MS } from '../../shared/contracts/protocol.js'
 
+const PUBLIC_ROOM_WINDOW_MS = 86_400_000
+
 export async function sessionRequest(ctx) {
   fields(ctx.input, [])
   const { client, request } = ctx
@@ -30,15 +32,16 @@ export async function createCase(ctx) {
   const now = await ctx.now()
   const owner = await readSession(client, request, now)
   requireValue(owner, 'SESSION_REQUIRED')
-  fields(input, ['create_id', 'title'])
-  requireValue(isUuid(input.create_id) && isText(input.title, 100))
-  const created = await one(client, 'INSERT INTO debate_case (id,owner_id,create_id,create_title,created_at) ' +
-    'VALUES ($1,$2,$3,$4,$5) ON CONFLICT (owner_id, create_id) DO NOTHING RETURNING *',
-  [randomUUID(), owner, input.create_id, input.title, new Date(now)])
+  fields(input, ['create_id', 'title'], ['listed_publicly'])
+  const listedPublicly = Object.hasOwn(input, 'listed_publicly') ? input.listed_publicly : false
+  requireValue(isUuid(input.create_id) && isText(input.title, 100) && typeof listedPublicly === 'boolean')
+  const created = await one(client, 'INSERT INTO debate_case (id,owner_id,create_id,create_title,created_at,listed_publicly) ' +
+    'VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (owner_id, create_id) DO NOTHING RETURNING *',
+  [randomUUID(), owner, input.create_id, input.title, new Date(now), listedPublicly])
   if (!created) {
     const prior = await one(client, 'SELECT * FROM debate_case WHERE owner_id=$1 AND create_id=$2',
       [owner, input.create_id])
-    requireValue(prior.create_title === input.title, 'STATE_CONFLICT')
+    requireValue(prior.create_title === input.title && prior.listed_publicly === listedPublicly, 'STATE_CONFLICT')
     return reply(200, await roomView(client, prior, 'A', now))
   }
   await client.query("INSERT INTO participant VALUES ($1,'A',$2)", [created.id, owner])
@@ -46,18 +49,45 @@ export async function createCase(ctx) {
   return reply(201, await roomView(client, created, 'A', now))
 }
 
+export async function listPublicRooms(ctx) {
+  const { client, request } = ctx
+  const now = await ctx.now()
+  const id = await readSession(client, request, now)
+  requireValue(id, 'SESSION_REQUIRED')
+  const { rows } = await client.query(`
+    SELECT c.id AS case_id, prep.data->>'title' AS title
+    FROM debate_case c
+    JOIN preparation_revision prep ON prep.case_id=c.id AND prep.revision=c.revision
+    JOIN browser_session host ON host.id=c.owner_id AND host.expires_at>$1
+    WHERE c.listed_publicly AND c.phase='preparing' AND c.created_at>$2 AND c.owner_id<>$3
+      AND NOT EXISTS (SELECT 1 FROM participant b WHERE b.case_id=c.id AND b.side='B')
+    ORDER BY c.created_at DESC, c.id DESC
+    LIMIT 30
+  `, [new Date(now), new Date(now - PUBLIC_ROOM_WINDOW_MS), id])
+  return reply(200, { rooms: rows })
+}
+
 async function joinCase(ctx, room, now) {
-  fields(ctx.input, ['invite_code'])
+  const fromList = ctx.tail === '/join-public'
+  fields(ctx.input, fromList ? [] : ['invite_code'])
   const { client } = ctx
   const id = await readSession(client, ctx.request, now)
   requireValue(id, 'SESSION_REQUIRED')
+  if (fromList) requireValue(room.listed_publicly, 'NOT_FOUND')
   const existing = await one(client, "SELECT session_id FROM participant WHERE case_id=$1 AND side='B'", [room.id])
   if (existing?.session_id === id) return reply(200, await roomView(client, room, 'B', now))
-  const invitation = await one(client, 'SELECT * FROM participant_invite WHERE case_id=$1', [room.id])
-  requireValue(!existing && id !== room.owner_id && room.phase === 'preparing' &&
-    isToken(ctx.input.invite_code) && invitation && !invitation.consumed_at &&
-    invitation.expires_at.getTime() > now && constantMatch(digestToken(ctx.input.invite_code), invitation.token_hash),
-  'NOT_FOUND')
+  requireValue(!existing && id !== room.owner_id && room.phase === 'preparing', 'NOT_FOUND')
+  if (fromList) {
+    requireValue(room.created_at.getTime() > now - PUBLIC_ROOM_WINDOW_MS, 'NOT_FOUND')
+    const host = await one(client, 'SELECT 1 FROM browser_session WHERE id=$1 AND expires_at>$2',
+      [room.owner_id, new Date(now)])
+    requireValue(host, 'NOT_FOUND')
+  } else {
+    const invitation = await one(client, 'SELECT * FROM participant_invite WHERE case_id=$1', [room.id])
+    requireValue(isToken(ctx.input.invite_code) && invitation && !invitation.consumed_at &&
+      invitation.expires_at.getTime() > now && constantMatch(digestToken(ctx.input.invite_code), invitation.token_hash),
+    'NOT_FOUND')
+  }
   await client.query("INSERT INTO participant VALUES ($1,'B',$2)", [room.id, id])
   await client.query('UPDATE participant_invite SET consumed_at=$2 WHERE case_id=$1', [room.id, new Date(now)])
   await addEvent(client, room, 'preparation.updated', { preparation_revision: room.revision, phase: room.phase }, now)
@@ -82,7 +112,7 @@ export async function casePreparation(ctx) {
   const room = await roomById(client, ctx.caseId, ctx.method !== 'GET')
   requireValue(room, 'NOT_FOUND')
   const now = await ctx.now()
-  if (tail === '/join') return joinCase(ctx, room, now)
+  if (tail === '/join' || tail === '/join-public') return joinCase(ctx, room, now)
   const side = await requireParticipant(client, request, room.id, now)
   if (ctx.method === 'GET') return reply(200, await roomView(client, room, side, now))
   if (tail === '/invite') return issueInvite(ctx, room, side, now)

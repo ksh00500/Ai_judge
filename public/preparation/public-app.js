@@ -12,7 +12,7 @@ const header = document.querySelector('.site-header')
 header.className = 'header'
 const nav = el('nav')
 nav.setAttribute('aria-label', '서비스')
-nav.append(link('공개 판결', '/public', ''), link('새 공방', '/', ''))
+nav.append(link('공개 판결', '/public', ''), link('공방 목록', '/', ''))
 header.querySelector('.header-actions').prepend(nav)
 header.querySelector('.edition').remove()
 const footer = document.querySelector('#mode-description')
@@ -58,10 +58,11 @@ banner.classList.add('connection-banner')
 root.before(banner)
 
 function errorView(error) {
+  setup?.stop()
   root.replaceChildren()
   heading(root, '공방을 열 수 없어요', '')
   const panel = el('section', 'panel')
-  panel.append(el('p', '', error.message), link('새 공방', '/'))
+  panel.append(el('p', '', error.message), link('공방 목록으로', '/'))
   root.append(panel)
 }
 
@@ -211,22 +212,43 @@ async function participant() {
   const logout = document.querySelector('#logout')
   logout.hidden = false
   logout.addEventListener('click', async () => {
-    try { await api('/session/logout', 'POST', {}); stream?.close(); location.assign('/public') }
+    try { await api('/session/logout', 'POST', {}); setup?.stop(); stream?.close(); location.assign('/public') }
     catch (error) { banner.textContent = error.message }
   })
   if (!caseId) {
-    showPublicSetup(root, { create: async (title, judge) => {
-      if (!freshCreate || freshCreate.title !== title) freshCreate = { title, create_id: crypto.randomUUID() }
-      const created = await api('/cases', 'POST', freshCreate)
-      caseId = created.case_id
-      base = '/c/' + caseId
-      if (judge !== 'standard') await api(base + '/preparation', 'PATCH', {
-        expected_revision: created.preparation.revision, judge_style: judge
-      })
-      history.replaceState(null, '', '/?case=' + caseId)
+    let entering = false
+    async function enter(work) {
+      if (entering) throw new Error('진행 중인 공방 요청을 마칠 때까지 기다려 주세요.')
+      entering = true
+      try { return await work() }
+      catch (error) { entering = false; throw error }
+    }
+    async function enterCase(id) {
+      setup.stop()
+      caseId = id
+      base = '/c/' + encodeURIComponent(id)
+      history.replaceState(null, '', '/?case=' + encodeURIComponent(id))
       await refresh(true)
       startTimers()
-    } })
+    }
+    setup = showPublicSetup(root, {
+      listRooms: () => api('/rooms'),
+      joinRoom: id => enter(async () => {
+        await api('/c/' + encodeURIComponent(id) + '/join-public', 'POST', {})
+        await enterCase(id)
+      }),
+      create: (title, judge, listedPublicly) => enter(async () => {
+        if (!freshCreate || freshCreate.title !== title || freshCreate.listed_publicly !== listedPublicly) {
+          freshCreate = { title, listed_publicly: listedPublicly, create_id: crypto.randomUUID() }
+        }
+        const created = await api('/cases', 'POST', freshCreate)
+        const createdBase = '/c/' + created.case_id
+        if (judge !== 'standard') await api(createdBase + '/preparation', 'PATCH', {
+          expected_revision: created.preparation.revision, judge_style: judge
+        })
+        await enterCase(created.case_id)
+      })
+    })
     return
   }
   const invitation = new URLSearchParams(location.hash.slice(1)).get('invite')
