@@ -14,15 +14,18 @@ test('TC-047, TC-048, TC-053, TC-054: mock API, strict evidence, budget races an
     const other = await f.room()
     const budget = createPostgresBudget(f.db, 'proj_mock_limits')
     const reserve = (room, amount) => budget.reserve(room.caseId,amount,'gpt-6.1-terra','final','test')
-    const concurrency = await Promise.all([reserve(first,600_000_000),reserve(first,600_000_000)])
+    const concurrency = await Promise.all([reserve(first,2_000_000_000),reserve(first,2_000_000_000)])
     const booked = concurrency.find(Boolean)
     assert.ok(booked)
     assert.equal(concurrency.filter(Boolean).length,1)
     assert.ok(await budget.sent(booked))
     await budget.uncertain(booked, 'fixture-request')
     f.setTime(Date.UTC(2026,11,1,0,0,2))
-    assert.equal(await reserve(other,400_000_001), null)
     assert.equal(await reserve(first,1), null)
+    assert.equal(await reserve(other,2_000_000_001), null)
+    const otherBooking = await reserve(other,2_000_000_000)
+    assert.ok(otherBooking)
+    await budget.release(otherBooking)
     assert.equal(await budget.settle(booked,1,1,1,'fixture-request'), true)
     assert.equal(await budget.settle(booked,1,1,1,'fixture-request'), true)
     assert.ok(await reserve(other,600_000_000))
@@ -65,7 +68,7 @@ test('TC-047, TC-048, TC-053, TC-054: mock API, strict evidence, budget races an
     }
   })
 
-test('TC-053: UTC month aggregate is distinct from the daily aggregate',
+test('TC-053: the monthly cap remains in force after increasing daily and per-case budgets',
   { skip: !testDatabase && 'requires isolated PostgreSQL', timeout: 20_000 }, async t => {
     const f = await publicFixture()
     t.after(() => f.close())
@@ -82,12 +85,11 @@ test('TC-053: UTC month aggregate is distinct from the daily aggregate',
       assert.ok(await budget.sent(id))
       assert.ok(await budget.settle(id, amount, 10, 4, 'synthetic-month'))
     }
-    for (let day=1;day<=9;day++) {
-      f.setTime(Date.UTC(2026,11,day,0,0,1))
-      await charge(600_000_000)
-      await charge(400_000_000)
-    }
-    f.setTime(Date.UTC(2026,11,10,0,0,1))
+    f.setTime(Date.UTC(2026,11,1,0,0,1))
+    for (let i=0;i<4;i++) await charge(2_000_000_000)
+    await charge(1_000_000_000)
+    assert.equal(await budget.reserve(await seed(),1,'gpt-6.1-terra','final','test'), null)
+    f.setTime(Date.UTC(2026,11,2,0,0,1))
     assert.equal(await budget.reserve(await seed(),1,'gpt-6.1-terra','final','test'), null)
     f.setTime(Date.UTC(2027,0,1,0,0,1))
     assert.ok(await budget.reserve(await seed(),1,'gpt-6.1-terra','final','test'))

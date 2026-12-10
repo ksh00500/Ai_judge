@@ -91,6 +91,12 @@ test('retention removes due private rooms and preserves public cases, active job
   const { rows: [ledger] } = await f.db.query(`SELECT l.case_id,l.actual,r.evidence_ref FROM ai_call_ledger l
     JOIN ai_cost_reconciliation r ON r.call_id=l.id WHERE l.id=$1`, [chargeId])
   assert.deepEqual(ledger, { case_id: null, actual: '580000000', evidence_ref: 'fixture-charge' })
+  // The deleted case's billed amount still consumes the project-wide monthly cap.
+  for (const caseId of [notYetUnstarted, publicRoom, roomUnderReview, awaitingWorker]) {
+    const charge = await budget.reserve(caseId, 2_000_000_000, 'gpt-6.1-terra', 'final', 'synthetic-retention')
+    assert.ok(charge && await budget.sent(charge))
+    assert.ok(await budget.settle(charge, 2_000_000_000, 1, 1))
+  }
   assert.equal(await budget.canCover(notYetClosed, 430_000_000), false)
   assert.equal(await budget.canCover(notYetClosed, 420_000_000), true)
 

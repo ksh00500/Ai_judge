@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isUuid, one } from '../../public-api/common.js'
 import { addMeterEntry, expireSettledMeter, meterSubjects, participantQuotaAllows } from './participant-meter.js'
 
-const LIMITS = { case_total: 600_000_000n, day_total: 1_000_000_000n, month_total: 9_000_000_000n }
+const LIMITS = { case_total: 2_000_000_000n, day_total: 20_000_000_000n, month_total: 9_000_000_000n }
 const auditId = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(value)
 
 export function createPostgresBudget(db, project, { participantLimits } = {}) {

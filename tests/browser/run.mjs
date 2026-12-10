@@ -205,7 +205,7 @@ async function checkOpenAiBudgetLimit() {
     await a.page.getByText('시험 모드입니다. 입력한 자료는 OpenAI로 전송되니 개인정보 없이 가상 사례만 입력해 주세요.').waitFor()
     await deliver(a.page, b.page, 'A측의 접수 기록', 'A')
     const ledger = openStore(databasePath)
-    try { assert(createOpenAiBudget(ledger, () => now).reserve(run.id, 600_000_000)) }
+    try { assert(createOpenAiBudget(ledger, () => now).reserve(run.id, 2_000_000_000)) }
     finally { ledger.close() }
     now = Date.parse(run.deadline)
     app.worker.tick()

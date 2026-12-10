@@ -83,7 +83,7 @@ test('OpenAI mode preserves the approved rubric, profiles, evidence boundary and
   assert(!JSON.stringify(f.logs).includes('example.test'))
 })
 
-test('budget reservations are atomic, durable and scoped by case, UTC day and UTC month', t => {
+test('budget reservations are atomic and durable across case and UTC month boundaries', t => {
   const directory = mkdtempSync(join(tmpdir(), 'aj-openai-budget-'))
   const database = join(directory, 'ledger.sqlite')
   let store = openStore(database)
@@ -94,15 +94,15 @@ test('budget reservations are atomic, durable and scoped by case, UTC day and UT
   assert(store.bindOpenAiProject(credentials.project))
   const first = addCase(store, 'first')
   const second = addCase(store, 'second')
-  const reserved = budget.reserve(first, 600 * million)
+  const reserved = budget.reserve(first, 2000 * million)
   assert(reserved)
   assert.equal(budget.reserve(first, 1), null)
-  assert(budget.reserve(second, 400 * million))
-  assert.equal(budget.reserve(second, 1), null)
+  assert(budget.reserve(second, 1500 * million))
   budget.settle(reserved, 100 * million)
   budget.settle(reserved, 0)
-  const more = budget.reserve(first, 500 * million)
+  const more = budget.reserve(first, 1900 * million)
   assert(more)
+  assert(budget.reserve(second, 500 * million))
   assert.equal(budget.reserve(second, 1), null)
   store.close()
   store = openStore(database)
@@ -110,15 +110,15 @@ test('budget reservations are atomic, durable and scoped by case, UTC day and UT
   assert(!store.bindOpenAiProject('proj_other'))
   assert.equal(budget.reserve(second, 1), null)
 
-  for (let day = 2; day <= 9; day++) {
+  for (let day = 2; day <= 6; day++) {
     now = Date.UTC(2026, 10, day)
-    assert(budget.reserve(addCase(store, 'case-a-' + day), 600 * million))
-    assert(budget.reserve(addCase(store, 'case-b-' + day), 400 * million))
+    assert(budget.reserve(addCase(store, 'case-' + day), 1000 * million))
   }
+  const following = addCase(store, 'following')
   now = Date.UTC(2026, 10, 10)
-  assert.equal(budget.reserve(second, 1), null)
+  assert.equal(budget.reserve(following, 1), null)
   now = Date.UTC(2026, 11, 1)
-  assert(budget.reserve(second, 200 * million))
+  assert(budget.reserve(following, 200 * million))
   assert.equal(budget.reserve(second, 1), null)
 })
 
@@ -129,7 +129,7 @@ test('competing provider calls cannot spend the same budget and refusals keep un
   const caseId = addCase(store, 'gated')
   const clock = () => start
   const budget = createOpenAiBudget(store, clock)
-  assert(budget.reserve(caseId, 470 * million))
+  assert(budget.reserve(caseId, 1870 * million))
   let opens = 0
   let release
   let reached
@@ -150,7 +150,7 @@ test('competing provider calls cannot spend the same budget and refusals keep un
   finally { release() }
   await first
   assert.equal(opens, 1)
-  assert.equal(store.openAiTotals(caseId, start, start, start).per_case, 600 * million)
+  assert.equal(store.openAiTotals(caseId, start, start, start).per_case, 2000 * million)
 })
 
 test('oversized input and out-of-snapshot references cannot produce a verdict', async t => {

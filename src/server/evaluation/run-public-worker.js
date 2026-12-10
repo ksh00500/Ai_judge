@@ -1,6 +1,5 @@
 import { openDatabase } from '../store/postgres/connection.js'
 import { createPostgresBudget } from '../store/postgres/budget.js'
-import { initialParticipantLimits } from '../store/postgres/participant-meter.js'
 import { createPublicOpenAiProvider } from './openai.js'
 import { createPublicWorker } from './worker.js'
 
@@ -19,7 +18,7 @@ export async function runPublicWorker(fixtureProvider) {
     const logger = event => console.log(JSON.stringify(event))
     const provider = mode === 'fixture' ? fixtureProvider : createPublicOpenAiProvider({
       apiKey: process.env.OPENAI_API_KEY, project,
-      budget: createPostgresBudget(db, project, { participantLimits: initialParticipantLimits }), logger
+      budget: createPostgresBudget(db, project), logger
     })
     const worker = createPublicWorker({ db, provider, logger })
     await worker.tick()

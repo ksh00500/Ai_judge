@@ -12,7 +12,6 @@ test('BUG-011: reconcile confirmed zero and lost usage while preserving unknown 
   const f = await publicFixture()
   t.after(() => f.close())
   const caseId = (await f.room()).caseId
-  const other = (await f.room()).caseId
   const project = 'proj_reconciliation_fixture'
   const budget = createPostgresBudget(f.db, project)
   const calls = []
@@ -49,7 +48,7 @@ test('BUG-011: reconcile confirmed zero and lost usage while preserving unknown 
   f.setTime(Date.UTC(2026, 11, 1, 0, 0, 1))
   await evaluate()
   assert.equal(new Set(calls).size, 4)
-  assert.equal(await budget.canCover(other, 650_000_000), false)
+  assert.equal(await budget.canCover(caseId, 1_800_000_000), false)
   const record = (ledger_id, evidence_ref, charged_nanos, values = {}) => ({
     ledger_id, evidence_ref, charged_nanos, charge_date: '2026-12-01',
     matched_by: 'client_request_id', request_ref: ledger_id, ...values
@@ -68,7 +67,7 @@ test('BUG-011: reconcile confirmed zero and lost usage while preserving unknown 
   assert.equal(await resolve(record(calls[1], lost.evidence_ref, 0)), 'conflicting_evidence')
   assert.deepEqual((await budget.pending()).items.map(row => row.ledger_id), [calls[1]])
   assert.equal(await budget.settle(calls[2], 2_450_000, 1000, 240), true)
-  assert.equal(await budget.canCover(other, 600_000_000), true)
+  assert.equal(await budget.canCover(caseId, 1_800_000_000), true)
   const records = (await f.db.query('SELECT evidence_ref,operator_id,charged_nanos FROM ai_cost_reconciliation ORDER BY evidence_ref')).rows
   assert.deepEqual(records, [
     { evidence_ref: 'fixture-report:1', operator_id: 'fixture-operator', charged_nanos: '0' },

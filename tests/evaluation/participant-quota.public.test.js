@@ -130,3 +130,20 @@ test('an installed database carries unsettled participant reservations across th
   assert.ok(await current.settle(id, 29, 100, 10))
   assert.ok(await current.reserve(second, 1, 'gpt-6.1-terra', 'final', 'updated-release'))
 })
+
+test('the unrestricted worker budget records more than ten requests for the same participants', options, async t => {
+  const f = await publicFixture()
+  t.after(() => f.close())
+  const { caseId } = await f.room()
+  const project = 'proj_participant_unrestricted_fixture'
+  const budget = createPostgresBudget(f.db, project)
+  for (let turn = 0; turn < 6; turn++) {
+    assert.ok(await budget.reserveInputCount(caseId, 10, 1000, 20))
+    const call = await budget.reserve(caseId, 10, 'gpt-6.1-terra', 'final', 'synthetic', { input: 1000, output: 20 })
+    assert.ok(call && await budget.sent(call))
+    assert.ok(await budget.settle(call, 10, 1000, 20))
+  }
+  const { rows } = await f.db.query(`SELECT count(*)::integer AS requests FROM ai_participant_meter
+    WHERE project=$1 GROUP BY subject_hash`, [project])
+  assert.deepEqual(rows, [{ requests: 12 }, { requests: 12 }])
+})
