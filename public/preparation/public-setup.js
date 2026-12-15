@@ -42,13 +42,13 @@ function radios(chosen, locked) {
 }
 
 export function showPublicSetup(root, { room, create, patch, invite, confirm, ready, openingDraft, editOpening,
-  listRooms, joinRoom }) {
+  listRooms, joinRoom, member, joinCode, leave }) {
   root.replaceChildren()
   const prep = room?.preparation
   const host = !room || room.my_side === 'A'
   const seconds = room ? prep.round_seconds ?? 60 : 180
   const round = roundSetting(seconds, host)
-  heading(root, room ? room.title : '친구와 한 판 열기', room ? '공방 준비' : '',
+  if (!member || room) heading(root, room ? room.title : '친구와 한 판 열기', room ? '공방 준비' : '',
     room ? `두 사람이 첫 의견을 보내면 ${roundLabel(seconds)} 공방이 시작돼요.` :
       '대기 중인 공방에 입장하거나 새로운 공방을 열어요.', false)
   const form = el('form', 'two-col lobby')
@@ -102,13 +102,18 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
       if (room.listed_publicly) content.append(el('p', 'room-listing-note', '공개 방 목록에 표시 중'))
       const share = el('div', 'invite-details')
       buttons.append(action('친구 초대 링크 만들기', () => perform(async () => {
-        const url = await invite()
+        const { url, code } = await invite()
         const input = field('친구에게 보낼 주소', { value: url })
         input.input.readOnly = true
         share.replaceChildren(input.label, action('링크 복사', async () => {
           try { await navigator.clipboard.writeText(url) }
           catch { input.input.select() }
         }, true))
+        if (code) {
+          const ticket = el('div', 'room-code-ticket', '방 코드')
+          ticket.append(el('strong', '', code), el('small', '', '한 시간 동안 유효해요. 새로 만들면 이전 초대는 만료돼요.'))
+          share.prepend(ticket)
+        }
       }), true))
       content.append(share)
     }
@@ -119,7 +124,12 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
       ' / B ' + (room.b_joined ? prep.ready.B ? '첫 의견 접수' : '대기' : '참가 대기'))
     readyStatus.setAttribute('role', 'status')
     content.append(opening.label, readyStatus)
-    buttons.append(action(sent ? '첫 의견 취소' : '첫 의견 보내기', () => perform(async () => {
+    const useExtra = member?.account?.free === 0
+    if (member && !sent) content.append(el('p', 'room-listing-note', useExtra
+      ? '두 사람의 첫 의견이 모이면 추가 참여권 1장을 사용해요.'
+      : '두 사람의 첫 의견이 모이면 오늘 무료 1회를 사용해요.'))
+    const readyLabel = useExtra ? '첫 의견 보내기 · 추가 참여권 1장 사용' : '첫 의견 보내기'
+    buttons.append(action(sent ? '첫 의견 취소' : readyLabel, () => perform(async () => {
       if (form.dataset.dirty === '1') {
         error.textContent = '바꾼 내용을 먼저 저장해 주세요.'
         return
@@ -129,17 +139,26 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
         opening.input.focus()
         return
       }
-      await ready(prep.revision, !sent, opening.input.value)
+      await ready(prep.revision, !sent, opening.input.value, useExtra)
     })))
+    if (member) buttons.append(action('대기방 나가기', () => {
+      const message = host ? '공방을 닫고 나갈까요? 참여권은 차감되지 않아요.' : '준비를 취소하고 나갈까요?'
+      if (window.confirm(message)) void perform(leave)
+    }, true))
   }
   const submit = el('button', 'button' + (room ? ' secondary' : ''), room ? '준비 내용 저장' : '방 만들기')
   submit.type = 'submit'
   buttons.prepend(submit)
-  content.append(buttons, error, link('공개 판결 보기', '/public'))
+  content.append(buttons, error)
+  if (!member || room) content.append(link('공개 판결 보기', '/public'))
   form.append(roster, content)
-  const directory = !room && showPublicRooms({ listRooms, joinRoom, createForm: () => title.input.focus() })
-  if (directory) root.append(directory.panel)
-  root.append(form)
+  const directory = !room && (member
+    ? member.lobby({ root, listRooms, joinRoom, joinCode, form, title: title.input, visibility, duration: round.select })
+    : showPublicRooms({ listRooms, joinRoom, createForm: () => title.input.focus() }))
+  if (!member || room) {
+    if (directory) root.append(directory.panel)
+    root.append(form)
+  }
 
   let busy = false
   async function perform(work) {
@@ -159,6 +178,7 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
       const judge = new FormData(form).get('judge')
       const duration = Number(round.select?.value ?? seconds)
       if (!room) {
+        if (member && !member.canPlay({ create: { title: title.input.value, judge, listed: visibility.checked, duration } })) return
         await create(title.input.value, judge || 'standard', visibility.checked, duration)
         return
       }

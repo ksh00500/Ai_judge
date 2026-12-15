@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { addMs, one } from '../../public-api/common.js'
 import { addEvent, snapshotAt } from './debate.js'
 import { roomById, preparationOf } from './participants.js'
+import { refundPair } from './tickets.js'
 import { publicFallbackVerdict } from '../../judgment/judgment.js'
 import { LEGACY_PUBLIC_ROUND_SECONDS, PUBLIC_ROUND_CHOICES, ROUND_MS } from '../../../shared/contracts/protocol.js'
 
@@ -54,6 +55,12 @@ export async function finishFinal(db, job, result) {
     }
     await client.query('UPDATE evaluation_job SET status=$2,reason_code=$3,can_retry=$4,verdict=$5,lease_token=NULL,lease_until=NULL ' +
       'WHERE case_id=$1', [job.case_id, result.status, result.reason ?? null, Boolean(result.retry), result.verdict ?? null])
+    if (!result.retry) {
+      if (result.verdict?.fallback || ['failed', 'budget_limited'].includes(result.status)) {
+        await refundPair(client, job.case_id, now)
+      }
+      await client.query('DELETE FROM room_budget_hold WHERE case_id=$1', [job.case_id])
+    }
     await addEvent(client, room, 'verdict.updated', { attempt: active.attempt, status: result.status }, now)
     return true
   })

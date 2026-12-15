@@ -4,6 +4,17 @@
 
 [서비스](https://judgefight.keyda.site) · [참가자 안내](DOCS/ai-judge/participant-guide.md) · [참가자 안내 PDF](DOCS/ai-judge/participant-guide.pdf) · [공개 인계서](DOCS/ai-judge/public-handoff.md) · [인계서 PDF](DOCS/ai-judge/public-handoff.pdf)
 
+## 회원 로비와 관리자
+
+회원 모드에서는 비회원도 공개 대기방을 봅니다. Google 로그인 후 방을 만들거나 목록, 초대 링크, 8자리 방 코드로 참여합니다. 한국 시간 자정에 계정마다 무료 1회가 생기며, 두 명의 첫 의견이 모두 접수될 때 각자 무료분부터 사용합니다. 쿠폰으로 받은 추가 참여권은 이월됩니다. 관리자 계정은 `/admin`에서 쿠폰과 참여권을 관리합니다.
+
+- 기본 실행은 기존 비회원 모드입니다. 회원 모드는 웹 프로세스의 `AI_JUDGE_MEMBERSHIP=1`로 활성화합니다. 020~022 마이그레이션을 적용하고 웹과 워커를 함께 갱신합니다.
+- [Google 인증 설정](https://developers.google.com/identity/openid-connect/openid-connect)에 웹 클라이언트를 등록합니다. `AI_JUDGE_PUBLIC_ORIGIN`은 경로와 끝 슬래시가 없는 HTTPS 주소이며, 같은 주소에 `/api/v2/auth/callback`을 붙인 전체 URL을 승인된 리디렉션 URI로 등록합니다. 웹 서버에서 Google 토큰과 사용자 정보 엔드포인트로 HTTPS 연결이 필요합니다.
+- 웹 전용 비밀 설정에서 `AI_JUDGE_GOOGLE_CLIENT_ID`, `AI_JUDGE_GOOGLE_CLIENT_SECRET`을 제공합니다. Docker 예시는 별도의 `secrets/membership.env`를 읽습니다. 실제 값은 저장소에 커밋하지 않습니다. 웹에 OpenAI 키를 넘기지 않습니다. 실제 평가 모드에서는 웹과 워커에 같은 `OPENAI_PROJECT_ID`를 지정합니다.
+- `AI_JUDGE_ADMIN_GOOGLE_SUBS`가 비어 있으면 관리자는 없습니다. 최초 로그인 후 본인의 계정 ID와 DB 기록을 대조해 해당 계정의 `sha256:<google_sub_hash>`를 관리자 허용 목록에 등록합니다. 여러 항목은 쉼표로 구분합니다. 닉네임만으로 권한을 부여하지 마세요. 기존 신고 처리는 별도 운영자 인증을 유지합니다.
+- 프록시를 사용하면 기존 운영자 보호가 포함된 설정에서 `scripts/staging/ingress/render-origin-tls.py`에 `--membership`을 지정해 회원용 설정을 별도 생성합니다. 웹이 회원 모드일 때만 내부 준비 확인이 성공합니다. 리디렉션 URI와 프록시 도메인, 전달되는 Origin을 일치시키고 실제 인증·관리자·가입 취소·기존 공방 복귀를 검증한 뒤 전환합니다. 전환 전 대기방은 다시 만들고 진행 중인 방은 기존 브라우저로 먼저 마칩니다.
+- `npm run test:browser:members`는 독립 PostgreSQL 테스트 DB와 Playwright, Chromium으로 회원 모드를 검증합니다. 외부 Google 계정과 OpenAI 과금 없이 테스트 전용 인증 응답 및 합성 판결을 사용합니다.
+
 ## 로컬에서 실행
 
 Node.js 22.23.5 이상인 22.x, PostgreSQL 18, OpenSSL이 필요합니다. PostgreSQL은 개발 전용으로 준비하세요. 예시는 이미 연결 가능한 개발 DB를 사용합니다. PowerShell에서 실행합니다.

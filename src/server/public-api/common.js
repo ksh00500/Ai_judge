@@ -1,6 +1,16 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 const codes = {
+  LOGIN_REQUIRED: [401, '로그인 후 참여해 주세요.'],
+  NO_TICKETS: [409, '참여권이 부족해요. 쿠폰을 등록하거나 자정에 다시 만나요.'],
+  ACCOUNT_BUSY: [409, '참여 중인 공방으로 돌아가거나 대기방을 먼저 나와 주세요.'],
+  ALREADY_PLAYING: [409, '이미 시작한 공방이 있어요.'],
+  BUDGET_LIMIT: [503, 'AI 검토 한도에 도달했어요. 참여권은 사용되지 않았어요.'],
+  ROOMS_PAUSED: [503, '잠시 새 공방을 쉬어 가요. 참여권은 그대로예요.'],
+  COUPON_USED: [409, '이미 등록한 쿠폰이에요.'],
+  COUPON_EXPIRED: [409, '등록 기간이 지난 쿠폰이에요.'],
+  COUPON_EXHAUSTED: [409, '쿠폰 수량이 모두 소진됐어요.'],
+  COUPON_INVALID: [400, '사용할 수 없는 쿠폰이에요. 코드를 확인해 주세요.'],
   INVALID_REQUEST: [400, '입력값을 확인해 주세요.'],
   SESSION_REQUIRED: [401, '현재 세션을 확인해 주세요.'],
   ACTION_FORBIDDEN: [403, '이 동작을 할 권한이 없어요.'],

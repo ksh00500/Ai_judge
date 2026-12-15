@@ -111,6 +111,9 @@ export function showPublicVerdict(root, room, verdict, { source, records, animat
         button.disabled = true
         try {
           const cited = await source(ref)
+          // Restore focus to the enabled trigger when the native dialog closes.
+          button.disabled = false
+          button.focus({ preventScroll: true })
           dialog('인용 근거 · ' + ref, el('p', 'record-text', cited.text), button)
         } catch (failure) { error.textContent = failure.message }
         finally { button.disabled = false }

@@ -2,6 +2,7 @@ import { createServer } from 'node:https'
 import { readFile } from 'node:fs/promises'
 import { resolve, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createMembershipFromEnv } from './public-api/accounts.js'
 import { createPublicRouter } from './public-api/router.js'
 import { PublicError, send } from './public-api/common.js'
 import { createPublicRequestLimits } from './store/postgres/request-limits.js'
@@ -9,11 +10,15 @@ import { createPublicRequestLimits } from './store/postgres/request-limits.js'
 const publicRoot = fileURLToPath(new URL('../../public/', import.meta.url))
 
 export async function createPublicApplication({ db, authorizeOperator = () => null,
-  evaluationMode = 'fixture', publicationReady = () => true, logger = () => {}, auditLogger, resolvePeer }) {
+  membership = createMembershipFromEnv(), evaluationMode = 'fixture', publicationReady = () => true, logger = () => {}, auditLogger, resolvePeer }) {
   let origin
   let server
+  if (membership && evaluationMode === 'openai' && !membership.project) {
+    if (!/^proj_[a-zA-Z0-9_-]+$/.test(process.env.OPENAI_PROJECT_ID ?? '')) throw new Error('회원 공방 예산 프로젝트가 필요합니다.')
+    membership = { ...membership, project: process.env.OPENAI_PROJECT_ID }
+  }
   const checkLimits = createPublicRequestLimits(db)
-  const api = createPublicRouter({ db, getOrigin: () => origin, authorizeOperator, publicationReady, checkLimits,
+  const api = createPublicRouter({ db, membership, getOrigin: () => origin, authorizeOperator, publicationReady, checkLimits,
     logger, auditLogger, resolvePeer })
   const publicTypes = {
     '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -27,8 +32,13 @@ export async function createPublicApplication({ db, authorizeOperator = () => nu
     try {
       const url = new URL(request.url, origin)
       if (url.origin !== origin) throw new PublicError('ACTION_FORBIDDEN')
+      // A membership ingress must fail closed when pointed at a legacy server.
+      if (url.pathname === '/membership-ready') {
+        response.writeHead(membership ? 204 : 403, { 'Cache-Control': 'no-store' })
+        return response.end()
+      }
       if (url.pathname.startsWith('/api/')) return await api(request, response, url)
-      const relative = url.pathname === '/' || url.pathname === '/public' || url.pathname === '/moderation' ||
+      const relative = url.pathname === '/' || url.pathname === '/public' || url.pathname === '/moderation' || (membership && url.pathname === '/admin') ||
         /^\/p\/[0-9a-f-]+$/i.test(url.pathname) ? 'index.html' : url.pathname.slice(1)
       const target = resolve(publicRoot, relative)
       const type = publicTypes[extname(target)]
@@ -38,7 +48,8 @@ export async function createPublicApplication({ db, authorizeOperator = () => nu
       try { data = await readFile(target) } catch { throw new PublicError('NOT_FOUND') }
       if (relative === 'index.html') {
         data = data.toString('utf8')
-          .replace('data-evaluation-mode="fixture"', 'data-api-version="v2" data-evaluation-mode="' +
+          .replace('data-evaluation-mode="fixture"', 'data-api-version="v2" data-membership="' +
+            (membership ? 'on' : 'off') + '" data-evaluation-mode="' +
             (evaluationMode === 'openai' ? 'openai' : 'fixture') + '"')
           .replace('href="/app.css"', 'href="/design/public.css"')
           .replace('src="/app.js"', 'src="/preparation/public-app.js"')

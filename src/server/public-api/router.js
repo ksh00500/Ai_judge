@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { bodyOf, isUuid, PublicError, requireValue, send } from './common.js'
-import { casePreparation, createCase, listPublicRooms, sessionRequest } from './preparation.js'
+import { casePreparation, createCase, joinByCode, listPublicRooms, sessionRequest } from './preparation.js'
+import { memberRequest, memberRoutes } from './membership.js'
 import { caseMessages } from './debate.js'
 import { openPublicEvents } from './events.js'
 import { caseVerdict } from './verdict.js'
@@ -12,7 +13,7 @@ import { recoveryReady } from '../store/postgres/recovery.js'
 
 const caseRoutes = new Map([
   ['GET ', casePreparation], ['POST /invite', casePreparation], ['POST /join', casePreparation],
-  ['POST /join-public', casePreparation],
+  ['POST /join-public', casePreparation], ['POST /leave', casePreparation],
   ['PATCH /preparation', casePreparation], ['PUT /common-confirmation/me', casePreparation],
   ['PUT /readiness/me', casePreparation], ['GET /messages', caseMessages], ['POST /messages', caseMessages],
   ['GET /verdict', caseVerdict], ['POST /verdict/retry', caseVerdict],
@@ -52,18 +53,31 @@ function routes(method, path) {
   return {}
 }
 
-export function createPublicRouter({ db, getOrigin, authorizeOperator, publicationReady, checkLimits, logger = () => {},
+export function createPublicRouter({ db, membership = null, getOrigin, authorizeOperator, publicationReady, checkLimits, logger = () => {},
   auditLogger = () => {}, resolvePeer = request => request.socket.remoteAddress ?? '' }) {
   return async function handle(request, response, url) {
     const requestId = randomUUID()
     let route = {}
     let authentication
-    const audit = status => auditPublicRequest(auditLogger, { requestId, status, authentication,
+    const audit = (status, outcome) => auditPublicRequest(auditLogger, { requestId, status, outcome, authentication,
       privateCase: Boolean(route.action && route.caseId) })
     try {
       requireValue(url.pathname.startsWith('/api/v2/'), 'NOT_FOUND')
       const method = request.method
-      route = routes(method, url.pathname.slice(7))
+      const path = url.pathname.slice(7)
+      request.membershipEnabled = Boolean(membership)
+      route = routes(method, path)
+      if (membership) {
+        if (memberRoutes.has(method + ' ' + path)) route = { action: memberRequest }
+        if (method === 'POST' && path === '/rooms/join-code') route = { action: joinByCode }
+        requireValue(route.action !== sessionRequest, 'LOGIN_REQUIRED')
+        if (path === '/auth/google') authentication = 'session_start'
+        if (path === '/auth/callback') authentication = 'member_login'
+        if (path === '/auth/logout') authentication = 'session_logout'
+        if (path.startsWith('/admin/')) authentication = 'operator_access'
+      } else if (route.tail === '/leave') {
+        requireValue(false, 'NOT_FOUND')
+      }
       requireValue(route.action, 'NOT_FOUND')
       if (route.action === sessionRequest) authentication = route.tail ? 'session_logout' : 'session_start'
       if (route.tail === '/invite') authentication = 'invite_issue'
@@ -80,13 +94,15 @@ export function createPublicRouter({ db, getOrigin, authorizeOperator, publicati
       const peer = resolvePeer(request)
       const limits = [['api']]
       if (route.action === sessionRequest && !route.tail) limits.push(['session'])
+      if (membership && path.startsWith('/auth/')) limits.push(['session'])
+      if (membership && (path.startsWith('/coupons/') || route.action === joinByCode)) limits.push(['member-code'])
       if (route.action === createCase) limits.push(['case-create'])
       if (route.tail === '/invite') limits.push(['invite', route.caseId])
       if (joining || route.action === recoveryRoute || route.publicId && modifying) {
         limits.push(['join', route.caseId])
       }
       await checkLimits(limits, peer, request)
-      const ctx = { ...route, db, request, response, method, params: url.searchParams,
+      const ctx = { ...route, db, path, membership, request, response, method, params: url.searchParams,
         input: modifying ? await bodyOf(request) : null, authorizeOperator, publicationReady }
       if (route.action === openPublicEvents) {
         requireValue(await recoveryReady(db), 'TEMPORARY_UNAVAILABLE')
@@ -94,12 +110,14 @@ export function createPublicRouter({ db, getOrigin, authorizeOperator, publicati
       }
       // A response calculated from several queries uses a single snapshot of the case.
       const result = await db.transaction(async client => {
-        if (!modifying) await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+        if (!modifying && !path.startsWith('/auth/')) await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
         const ready = await recoveryReady(client)
         if (route.action !== publicVerdicts && !route.publicId) requireValue(ready, 'TEMPORARY_UNAVAILABLE')
         return route.action({ ...ctx, client, now: () => db.now(client), publicationReady: () => ready && publicationReady() })
       })
-      audit(result.status)
+      const redirected = authentication === 'member_login' && result.headers?.Location
+      audit(result.status, redirected && redirected !== '/' ?
+        (redirected === '/?auth=cancelled' ? 'cancelled' : 'rejected') : undefined)
       if (route.action === caseMessages && result.status === 201) {
         logger({ event: 'message_committed', case_id: ctx.caseId, seq: result.body.seq, observed_at: Date.now() })
       }

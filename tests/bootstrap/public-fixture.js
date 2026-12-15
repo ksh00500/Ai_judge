@@ -11,7 +11,7 @@ import { migrateDatabase } from '../../src/server/store/postgres/migrate.js'
 export const testDatabase = process.env.AI_JUDGE_TEST_DATABASE_URL
 
 export async function publicFixture({ liveClock = false, provider, maxConcurrent, allowPublication,
-  delayJitter, logger, auditLogger } = {}) {
+  delayJitter, logger, auditLogger, membership = null } = {}) {
   assert.ok(testDatabase, 'AI_JUDGE_TEST_DATABASE_URL is required')
   const schema = 'ajtest_' + randomBytes(12).toString('hex')
   let instant = Date.UTC(2026, 10, 30, 23, 58)
@@ -22,7 +22,7 @@ export async function publicFixture({ liveClock = false, provider, maxConcurrent
     await migrateDatabase(db)
     const setup = openDatabase(testDatabase, { schema, clock })
     try { assert.deepEqual(await migrateDatabase(setup), []) } finally { await setup.close() }
-    app = await createPublicApplication({ db, logger, auditLogger, publicationReady: allowPublication,
+    app = await createPublicApplication({ db, membership, logger, auditLogger, publicationReady: allowPublication,
       authorizeOperator: request => request.headers.authorization === 'Bearer isolated-preview-operator'
         ? 'test-operator' : null })
     const tls = localCertificate()

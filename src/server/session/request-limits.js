@@ -5,6 +5,7 @@ export const requestLimitPolicies = {
   session: { total: 600, peer: 120 },
   api: { total: 3600, peer: 600 },
   'case-create': { total: 120, peer: 30, session: 6 },
+  'member-code': { total: 240, peer: 36, session: 12 },
   invite: { total: 240, peer: 60, session: 10 },
   join: { total: 360, peer: 90, session: 12 }
 }

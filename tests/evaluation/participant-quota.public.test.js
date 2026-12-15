@@ -121,11 +121,17 @@ test('an installed database carries unsettled participant reservations across th
         CHECK ((phase='preparing' AND started_at IS NULL AND deadline_at IS NULL) OR
           (phase<>'preparing' AND started_at IS NOT NULL AND deadline_at IS NOT NULL
             AND deadline_at-started_at IN (interval '30 seconds', interval '60 seconds')))`)
+    await client.query('DROP FUNCTION leave_waiting_seat(uuid,text)')
+    await client.query('DROP INDEX member_active_seat')
+    await client.query('DROP TABLE member_room_code,room_settings,room_budget_hold,member_audit,ticket_entry,' +
+      'coupon_code,coupon_campaign,member_session,member_login_attempt,member_account')
+    await client.query('DROP FUNCTION ticket_balance(text,timestamptz)')
     await client.query('DROP TABLE ai_participant_meter')
     await client.query("DELETE FROM applied_migration WHERE name >= '017_participant_meter.sql'")
   })
   assert.deepEqual(await migrateDatabase(f.db), [
-    '017_participant_meter.sql', '018_public_waiting_rooms.sql', '019_configurable_round_duration.sql'
+    '017_participant_meter.sql', '018_public_waiting_rooms.sql', '019_configurable_round_duration.sql',
+    '020_accounts.sql', '021_wallet.sql', '022_member_rooms.sql'
   ])
   assert.equal((await first.a.send(first.base)).data.listed_publicly, false)
   const { rows } = await f.db.query('SELECT input_tokens, output_tokens FROM ai_participant_meter WHERE ledger_id=$1', [id])

@@ -17,6 +17,7 @@ COPY --chown=node:node scripts/staging/audit-access.mjs scripts/staging/audit-re
 COPY --chown=node:node scripts/staging/retention-access.mjs scripts/staging/retention.mjs scripts/staging/
 COPY --chown=node:node scripts/preview/reconcile-openai.js scripts/preview/
 COPY --chown=node:node public/index.html public/
+COPY --chown=node:node public/members/ public/members/
 COPY --chown=node:node public/design/ public/design/
 COPY --chown=node:node public/assets/*.png public/assets/
 COPY --chown=node:node public/preparation/public-*.js public/preparation/

@@ -17,6 +17,7 @@
     "worker:public": "node src/server/public-worker.js",
     "openai:reconcile": "node scripts/preview/reconcile-openai.js",
     "test:public": "node --test \"tests/**/*.public.test.js\"",
+    "test:browser:members": "node tests/browser/membership.mjs",
     "test:browser:public": "node tests/browser/public-run.mjs"
   },
   "dependencies": {

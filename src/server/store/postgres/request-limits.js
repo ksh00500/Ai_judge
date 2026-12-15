@@ -21,7 +21,7 @@ export function createPublicRequestLimits(db) {
       await client.query('DELETE FROM public_request_limit WHERE window_start < $1', [window])
 
       for (const [action, caseId] of actions) {
-        const subject = action === 'case-create' ? await readSession(client, request, now) : caseId
+        const subject = ['case-create', 'member-code'].includes(action) ? await readSession(client, request, now) : caseId
         const buckets = bucketsFor(action, peer, subject, window)
         const keys = buckets.map(([key]) => key)
         const { rows } = await client.query(

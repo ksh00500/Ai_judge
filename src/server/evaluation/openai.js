@@ -72,6 +72,10 @@ function outputText(response) {
 const isTokenCount = value => Number.isSafeInteger(value) && value >= 0
 const cost = (model, input, output) => input * model.inputRate + output * model.outputRate
 
+// Maximum three provisional calls and two final attempts at the input ceiling.
+export const roomCostCeiling = 3 * cost(models.provisional, inputLimit, models.provisional.output) +
+  2 * cost(models.final, inputLimit, models.final.output)
+
 function reportedCost(model, usage) {
   const details = usage.input_tokens_details
   const cached = details?.cached_tokens

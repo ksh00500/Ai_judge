@@ -20,9 +20,20 @@ export function createPostgresBudget(db, project, { participantLimits } = {}) {
       "coalesce(sum(amount) FILTER(WHERE pending OR charged_at>=date_trunc('day',$3::timestamptz,'UTC')),0) AS day_total," +
       "coalesce(sum(amount) FILTER(WHERE pending OR charged_at>=date_trunc('month',$3::timestamptz,'UTC')),0) AS month_total " +
       "FROM entries", [project, caseId, new Date(now)])
-    return Object.entries(LIMITS).every(([field, limit]) => BigInt(totals[field]) + BigInt(estimate) <= limit)
+    // Other rooms retain only the part not already included in the ledger above.
+    const { remaining } = await one(client, `SELECT coalesce(sum(greatest(h.amount - coalesce((
+      SELECT sum(coalesce(l.actual,l.reserved)) FROM ai_call_ledger l
+      WHERE l.case_id=h.case_id AND l.project=h.project AND l.status<>'released'
+    ),0),0)),0) AS remaining FROM room_budget_hold h WHERE h.project=$1 AND h.case_id<>$2`, [project, caseId])
+    return Object.entries(LIMITS).every(([field, limit]) =>
+      BigInt(totals[field]) + BigInt(estimate) + (field === 'case_total' ? 0n : BigInt(remaining)) <= limit)
   }
   return {
+    async holdRoom(client, caseId, amount, now) {
+      if (!await admitted(client, caseId, amount, now)) return false
+      await client.query('INSERT INTO room_budget_hold(case_id,project,amount) VALUES ($1,$2,$3)', [caseId, project, amount])
+      return true
+    },
     async canCover(caseId, estimate) {
       return db.transaction(async client => admitted(client, caseId, estimate, await db.now(client)))
     },

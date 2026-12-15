@@ -65,6 +65,8 @@ services:
     command: ["node", "scripts/staging/web.mjs"]
     env_file:
       - ./secrets/web.env
+      - path: ./secrets/membership.env
+        required: false
       - path: ./secrets/proxy-peer.env
         required: false
     environment:

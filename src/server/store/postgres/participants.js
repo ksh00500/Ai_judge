@@ -6,6 +6,12 @@ export const participantCookie = '__Host-ajv2'
 export async function readSession(client, request, now) {
   const id = cookieToken(request, participantCookie)
   if (!id) return null
+  if (request.membershipEnabled) {
+    const account = await one(client, 'SELECT account_id FROM member_session WHERE id=$1 AND expires_at>$2',
+      [id, new Date(now)])
+    if (account) return account.account_id
+  }
+  // Pre-upgrade cookies can still finish an existing debate, but cannot take a new seat.
   const session = await one(client, 'SELECT id FROM browser_session WHERE id=$1 AND expires_at>$2',
     [id, new Date(now)])
   return session?.id ?? null

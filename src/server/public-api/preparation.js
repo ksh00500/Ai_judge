@@ -1,8 +1,10 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { addMs, constantMatch, digestToken, fields, isText, isToken, isUuid, one, positiveInt, randomToken, reply,
   requireValue, sessionCookie } from './common.js'
 import { newPreparation, participantCookie, preparationOf, readSession, requireParticipant, roomById,
   roomView } from '../store/postgres/participants.js'
+import { reserveSeat, admitPair } from './membership.js'
+import { balance } from '../store/postgres/tickets.js'
 import { addEvent, appendMessage } from '../store/postgres/debate.js'
 import { DEFAULT_PUBLIC_ROUND_SECONDS, LEGACY_PUBLIC_ROUND_SECONDS, PUBLIC_ROUND_CHOICES } from '../../shared/contracts/protocol.js'
 
@@ -31,8 +33,10 @@ export async function createCase(ctx) {
   const { client, request, input } = ctx
   const now = await ctx.now()
   const owner = await readSession(client, request, now)
-  requireValue(owner, 'SESSION_REQUIRED')
-  fields(input, ['create_id', 'title'], ['listed_publicly', 'round_seconds'])
+  requireValue(owner, ctx.membership ? 'LOGIN_REQUIRED' : 'SESSION_REQUIRED')
+  fields(input, ['create_id', 'title'], ['listed_publicly', 'round_seconds', ...(ctx.membership ? ['judge_style'] : [])])
+  const judge = Object.hasOwn(input, 'judge_style') ? input.judge_style : 'standard'
+  requireValue(['standard', 'gamer', 'detective'].includes(judge))
   const listedPublicly = Object.hasOwn(input, 'listed_publicly') ? input.listed_publicly : false
   const explicitDuration = Object.hasOwn(input, 'round_seconds')
   const roundSeconds = explicitDuration ? input.round_seconds : DEFAULT_PUBLIC_ROUND_SECONDS
@@ -47,12 +51,14 @@ export async function createCase(ctx) {
     const initial = await one(client, 'SELECT data FROM preparation_revision WHERE case_id=$1 AND revision=1',
       [prior.id])
     const legacyReplay = !explicitDuration && initial?.data.round_seconds === undefined
-    requireValue(initial && prior.create_title === input.title && prior.listed_publicly === listedPublicly &&
+    requireValue(initial && (!ctx.membership || initial.data.judge_style === judge) && prior.create_title === input.title && prior.listed_publicly === listedPublicly &&
       (legacyReplay || (initial.data.round_seconds ?? LEGACY_PUBLIC_ROUND_SECONDS) === roundSeconds), 'STATE_CONFLICT')
     return reply(200, await roomView(client, prior, 'A', now))
   }
+  if (ctx.membership) await reserveSeat(client, owner, now)
   await client.query("INSERT INTO participant VALUES ($1,'A',$2)", [created.id, owner])
-  await client.query('INSERT INTO preparation_revision VALUES ($1,1,$2)', [created.id, newPreparation(input.title, roundSeconds)])
+  const initial = { ...newPreparation(input.title, roundSeconds), judge_style: judge }
+  await client.query('INSERT INTO preparation_revision VALUES ($1,1,$2)', [created.id, initial])
   return reply(201, await roomView(client, created, 'A', now))
 }
 
@@ -60,6 +66,20 @@ export async function listPublicRooms(ctx) {
   const { client, request } = ctx
   const now = await ctx.now()
   const id = await readSession(client, request, now)
+  if (ctx.membership) {
+    const { rows } = await client.query(`
+      SELECT c.id AS case_id, prep.data->>'title' AS title, prep.data->>'judge_style' AS judge_style,
+        (prep.data->>'round_seconds')::integer AS round_seconds
+      FROM debate_case c
+      JOIN preparation_revision prep ON prep.case_id=c.id AND prep.revision=c.revision
+      JOIN member_account m ON m.id=c.owner_id
+      WHERE c.listed_publicly AND c.phase='preparing' AND c.created_at>$2 AND c.owner_id IS DISTINCT FROM $3
+        AND NOT EXISTS (SELECT 1 FROM participant b WHERE b.case_id=c.id AND b.side='B')
+        AND EXISTS (SELECT 1 FROM ticket_balance(c.owner_id,$1::timestamptz) t WHERE t.free+t.extra>0)
+      ORDER BY c.created_at DESC, c.id DESC LIMIT 30
+    `, [new Date(now), new Date(now - PUBLIC_ROOM_WINDOW_MS), id])
+    return reply(200, { rooms: rows })
+  }
   requireValue(id, 'SESSION_REQUIRED')
   const { rows } = await client.query(`
     SELECT c.id AS case_id, prep.data->>'title' AS title
@@ -74,22 +94,47 @@ export async function listPublicRooms(ctx) {
   return reply(200, { rooms: rows })
 }
 
+export async function joinByCode(ctx) {
+  fields(ctx.input, ['code'])
+  const code = typeof ctx.input.code === 'string' ? ctx.input.code.trim().toUpperCase() : ''
+  requireValue(/^[A-Z2-9]{8}$/.test(code), 'NOT_FOUND')
+  const hash = digestToken(code)
+  requireValue(await readSession(ctx.client, ctx.request, await ctx.now()), 'LOGIN_REQUIRED')
+  const row = await one(ctx.client, 'SELECT case_id FROM member_room_code WHERE code_hash=$1', [hash])
+  requireValue(row, 'NOT_FOUND')
+  // Lock and re-check after lookup: the host may have rotated the invite.
+  const room = await roomById(ctx.client, row.case_id, true)
+  requireValue(room, 'NOT_FOUND')
+  return joinCase({ ...ctx, tail: '/join-code', codeHash: hash }, room, await ctx.now())
+}
+
 async function joinCase(ctx, room, now) {
   const fromList = ctx.tail === '/join-public'
-  fields(ctx.input, fromList ? [] : ['invite_code'])
+  fields(ctx.input, fromList ? [] : ctx.codeHash ? ['code'] : ['invite_code'])
   const { client } = ctx
   const id = await readSession(client, ctx.request, now)
-  requireValue(id, 'SESSION_REQUIRED')
+  requireValue(id, ctx.membership ? 'LOGIN_REQUIRED' : 'SESSION_REQUIRED')
   if (fromList) requireValue(room.listed_publicly, 'NOT_FOUND')
   const existing = await one(client, "SELECT session_id FROM participant WHERE case_id=$1 AND side='B'", [room.id])
   if (existing?.session_id === id) return reply(200, await roomView(client, room, 'B', now))
   requireValue(!existing && id !== room.owner_id && room.phase === 'preparing', 'NOT_FOUND')
-  if (fromList) {
+  if (ctx.membership) {
+    requireValue(room.created_at.getTime() > now - PUBLIC_ROOM_WINDOW_MS &&
+      await one(client, 'SELECT 1 FROM member_account WHERE id=$1', [room.owner_id]), 'NOT_FOUND')
+    await reserveSeat(client, id, now)
+  } else {
+    requireValue(!await one(client, 'SELECT 1 FROM member_account WHERE id=$1', [room.owner_id]), 'NOT_FOUND')
+  }
+  if (ctx.codeHash) {
+    requireValue(await one(client, `SELECT 1 FROM member_room_code k JOIN participant_invite i USING(case_id)
+      WHERE k.case_id=$1 AND k.code_hash=$2 AND i.consumed_at IS NULL AND i.expires_at>$3`,
+    [room.id, ctx.codeHash, new Date(now)]), 'NOT_FOUND')
+  } else if (fromList && !ctx.membership) {
     requireValue(room.created_at.getTime() > now - PUBLIC_ROOM_WINDOW_MS, 'NOT_FOUND')
     const host = await one(client, 'SELECT 1 FROM browser_session WHERE id=$1 AND expires_at>$2',
       [room.owner_id, new Date(now)])
     requireValue(host, 'NOT_FOUND')
-  } else {
+  } else if (!fromList) {
     const invitation = await one(client, 'SELECT * FROM participant_invite WHERE case_id=$1', [room.id])
     requireValue(isToken(ctx.input.invite_code) && invitation && !invitation.consumed_at &&
       invitation.expires_at.getTime() > now && constantMatch(digestToken(ctx.input.invite_code), invitation.token_hash),
@@ -111,6 +156,13 @@ async function issueInvite(ctx, room, side, now) {
   await ctx.client.query('INSERT INTO participant_invite VALUES ($1,$2,$3,NULL) ON CONFLICT (case_id) ' +
     'DO UPDATE SET token_hash=EXCLUDED.token_hash,expires_at=EXCLUDED.expires_at,consumed_at=NULL',
   [room.id, digestToken(code), expires])
+  if (ctx.membership) {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    const roomCode = Array.from({ length: 8 }, () => alphabet[randomInt(alphabet.length)]).join('')
+    await ctx.client.query(`INSERT INTO member_room_code(case_id,code_hash) VALUES ($1,$2)
+      ON CONFLICT (case_id) DO UPDATE SET code_hash=EXCLUDED.code_hash`, [room.id, digestToken(roomCode)])
+    return reply(201, { invite_code: code, room_code: roomCode, expires_at: expires })
+  }
   return reply(201, { invite_code: code, expires_at: expires })
 }
 
@@ -121,13 +173,30 @@ export async function casePreparation(ctx) {
   const now = await ctx.now()
   if (tail === '/join' || tail === '/join-public') return joinCase(ctx, room, now)
   const side = await requireParticipant(client, request, room.id, now)
+  if (ctx.membership && room.phase === 'preparing') {
+    requireValue(room.created_at.getTime() > now - PUBLIC_ROOM_WINDOW_MS &&
+      await one(client, 'SELECT 1 FROM member_account WHERE id=$1', [room.owner_id]), 'NOT_FOUND')
+  }
   if (ctx.method === 'GET') return reply(200, await roomView(client, room, side, now))
+  if (tail === '/leave') {
+    fields(input, [])
+    requireValue(room.phase === 'preparing', 'STATE_CONFLICT')
+    await client.query('SELECT leave_waiting_seat($1,$2)', [room.id, await readSession(client, request, now)])
+    if (side === 'B') {
+      const old = await preparationOf(client, room)
+      const clean = { ...newPreparation(old.title, old.round_seconds), judge_style: old.judge_style, revision: ++room.revision }
+      await client.query('INSERT INTO preparation_revision VALUES ($1,$2,$3)', [room.id, room.revision, clean])
+      await client.query('UPDATE debate_case SET revision=$2 WHERE id=$1', [room.id, room.revision])
+      await addEvent(client, room, 'preparation.updated', { preparation_revision: room.revision, phase: room.phase }, now)
+    }
+    return reply(204)
+  }
   if (tail === '/invite') return issueInvite(ctx, room, side, now)
   const prep = await preparationOf(client, room)
   const roundSeconds = prep.round_seconds ?? LEGACY_PUBLIC_ROUND_SECONDS
   const current = () => roomView(client, room, side, now)
   if (tail === '/readiness/me') {
-    fields(input, ['preparation_revision', 'ready'], ['opening_text'])
+    fields(input, ['preparation_revision', 'ready'], ctx.membership ? ['opening_text', 'use_extra'] : ['opening_text'])
     requireValue(positiveInt(input.preparation_revision) && typeof input.ready === 'boolean')
     if (room.phase !== 'preparing') {
       requireValue(input.preparation_revision === prep.revision && input.ready === prep.ready[side], 'STATE_CONFLICT')
@@ -142,6 +211,11 @@ export async function casePreparation(ctx) {
     }
     const opening = input.ready ? input.opening_text : null
     if (prep.ready[side] === input.ready && prep.opening[side] === opening) return reply(200, await current())
+    if (ctx.membership && input.ready) {
+      const { free, extra } = await balance(client, await readSession(client, request, now), now)
+      requireValue(free || extra > 0, 'NO_TICKETS')
+      requireValue(free || input.use_extra === true, 'STATE_CONFLICT')
+    }
     prep.ready[side] = input.ready
     prep.opening[side] = opening
   } else {
@@ -194,6 +268,7 @@ export async function casePreparation(ctx) {
   await client.query('UPDATE preparation_revision SET data=$3 WHERE case_id=$1 AND revision=$2',
     [room.id, room.revision, prep])
   if (prep.ready.A && prep.ready.B) {
+    if (ctx.membership) await admitPair(ctx, room, now)
     room.phase = 'live'
     room.started_at = new Date(now)
     room.deadline_at = addMs(now, roundSeconds * 1000)

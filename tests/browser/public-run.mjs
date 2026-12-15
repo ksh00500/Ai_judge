@@ -123,6 +123,7 @@ async function flow() {
     await citation.click()
     await a.getByRole('dialog').getByText('아까 한 조각 먼저 양보했어요.').waitFor()
     await a.keyboard.press('Escape')
+    await a.getByRole('dialog').waitFor({state:'detached'})
     assert.ok(await citation.evaluate(node=>document.activeElement===node))
     await shot(a,'verdict-desktop')
     await a.getByRole('link',{name:'공개 미리보기'}).click()

@@ -25,6 +25,8 @@ if (openAi) {
 }
 
 const params = new URLSearchParams(location.search)
+const membership = document.documentElement.dataset.membership === 'on'
+let member
 let caseId = params.get('case')
 let base = caseId ? '/c/' + encodeURIComponent(caseId) : ''
 let room
@@ -63,6 +65,11 @@ function errorView(error) {
   heading(root, '공방을 열 수 없어요', '')
   const panel = el('section', 'panel')
   panel.append(el('p', '', error.message), link('공방 목록으로', '/'))
+  if (member && ['SESSION_REQUIRED', 'LOGIN_REQUIRED'].includes(error.code)) {
+    panel.prepend(action('Google 로그인', () => member.login()))
+  } else if (member && error.code === 'NO_TICKETS') {
+    panel.prepend(action('쿠폰 등록', () => member.coupon()))
+  }
   root.append(panel)
 }
 
@@ -121,18 +128,26 @@ const syncAction = (path, method, data) => api(base + path, method, data).then((
 
 async function paint(force) {
   if (room.phase === 'preparing') {
-    const next = 'preparing:' + JSON.stringify([room.b_joined, room.preparation])
+    const next = 'preparing:' + JSON.stringify([room.b_joined, room.preparation, member?.account?.free])
     if (next === key && !force || !force && setup?.dirty()) return
     key = next
     setup = showPublicSetup(root, { room, openingDraft, editOpening: value => { openingDraft = value },
+      member,
+      leave: async () => {
+        await api(base + '/leave', 'POST', {})
+        stream?.close()
+        location.replace('/')
+      },
       patch: value => syncAction('/preparation', 'PATCH', value),
       invite: async () => {
         const issued = await api(base + '/invite', 'POST', {})
-        return location.origin + '/?case=' + caseId + '#invite=' + issued.invite_code
+        return { url: location.origin + '/?case=' + caseId + '#invite=' + issued.invite_code,
+          code: issued.room_code }
       },
       confirm: (revision, value) => syncAction('/common-confirmation/me', 'PUT', { common_revision: revision, confirmed: value }),
-      ready: (revision, value, openingText) => syncAction('/readiness/me', 'PUT', {
-        preparation_revision: revision, ready: value, ...(value && { opening_text: openingText })
+      ready: (revision, value, openingText, useExtra) => syncAction('/readiness/me', 'PUT', {
+        preparation_revision: revision, ready: value, ...(value && { opening_text: openingText }),
+        ...(value && useExtra && { use_extra: true })
       })
     })
     return
@@ -140,6 +155,7 @@ async function paint(force) {
   setup = null
   if (room.phase === 'live') {
     if (key !== 'live') {
+      if (member) void member.refresh().catch(() => {})
       const animate = animateOnce('opening', room.started_at, now() - Date.parse(room.started_at) < 1500)
       arena = createArena(root, room, { now, animate, send: async message => {
         const receipt = await api(base + '/messages', 'POST', message)
@@ -156,6 +172,7 @@ async function paint(force) {
   arena = null
   if (state.verdict) {
     if (key === state.verdict.judgment_id) return
+    if (member) void member.refresh().catch(() => {})
     key = state.verdict.judgment_id
     review = null
     showPublicVerdict(root, room, state.verdict, { source: ref => api(base + '/verdict/sources/' + ref),
@@ -188,7 +205,7 @@ function refresh(force = false) {
           banner.textContent = ''
           failedPolls = 0
         } catch (error) {
-          if (['SESSION_REQUIRED','NOT_FOUND'].includes(error.code)) {
+          if (['SESSION_REQUIRED','LOGIN_REQUIRED','NOT_FOUND'].includes(error.code)) {
             stream?.close()
             errorView(error)
             stopped = true
@@ -208,13 +225,15 @@ let polling
 let failedPolls = 0
 let stopped = false
 async function participant() {
-  await api('/session', 'POST', {})
-  const logout = document.querySelector('#logout')
-  logout.hidden = false
-  logout.addEventListener('click', async () => {
-    try { await api('/session/logout', 'POST', {}); setup?.stop(); stream?.close(); location.assign('/public') }
-    catch (error) { banner.textContent = error.message }
-  })
+  if (!member) {
+    await api('/session', 'POST', {})
+    const logout = document.querySelector('#logout')
+    logout.hidden = false
+    logout.addEventListener('click', async () => {
+      try { await api('/session/logout', 'POST', {}); setup?.stop(); stream?.close(); location.assign('/public') }
+      catch (error) { banner.textContent = error.message }
+    })
+  }
   if (!caseId) {
     let entering = false
     async function enter(work) {
@@ -225,6 +244,7 @@ async function participant() {
     }
     async function enterCase(id) {
       setup.stop()
+      member?.enterRoom()
       caseId = id
       base = '/c/' + encodeURIComponent(id)
       history.replaceState(null, '', '/?case=' + encodeURIComponent(id))
@@ -232,6 +252,11 @@ async function participant() {
       startTimers()
     }
     setup = showPublicSetup(root, {
+      member,
+      joinCode: code => enter(async () => {
+        const joined = await api('/rooms/join-code', 'POST', { code })
+        await enterCase(joined.case_id)
+      }),
       listRooms: () => api('/rooms'),
       joinRoom: id => enter(async () => {
         await api('/c/' + encodeURIComponent(id) + '/join-public', 'POST', {})
@@ -239,12 +264,13 @@ async function participant() {
       }),
       create: (title, judge, listedPublicly, roundSeconds) => enter(async () => {
         if (!freshCreate || freshCreate.title !== title || freshCreate.listed_publicly !== listedPublicly ||
-            freshCreate.round_seconds !== roundSeconds) {
-          freshCreate = { title, listed_publicly: listedPublicly, round_seconds: roundSeconds, create_id: crypto.randomUUID() }
+            freshCreate.round_seconds !== roundSeconds || (member && freshCreate.judge_style !== judge)) {
+          freshCreate = { title, listed_publicly: listedPublicly, round_seconds: roundSeconds, create_id: crypto.randomUUID(),
+            ...(member && { judge_style: judge }) }
         }
         const created = await api('/cases', 'POST', freshCreate)
         const createdBase = '/c/' + created.case_id
-        if (judge !== 'standard') await api(createdBase + '/preparation', 'PATCH', {
+        if (!member && judge !== 'standard') await api(createdBase + '/preparation', 'PATCH', {
           expected_revision: created.preparation.revision, judge_style: judge
         })
         await enterCase(created.case_id)
@@ -254,6 +280,14 @@ async function participant() {
   }
   const invitation = new URLSearchParams(location.hash.slice(1)).get('invite')
   if (invitation) {
+    if (member && !member.account) {
+      root.replaceChildren()
+      heading(root, '친구가 초대했어요', '공방 초대', '로그인하면 초대받은 방으로 돌아와요. 입장만으로는 참여권을 쓰지 않아요.')
+      const choices = el('div', 'lobby-actions')
+      choices.append(action('로그인하고 입장하기', () => member.login()), link('공방 목록으로', '/'))
+      root.append(choices)
+      return
+    }
     await api(base + '/join', 'POST', { invite_code: invitation })
     history.replaceState(null, '', location.pathname + location.search)
   }
@@ -283,7 +317,20 @@ function startTimers() {
 }
 
 try {
-  if (location.pathname === '/public') await showPublicList(root)
+  if (membership) {
+    const { mountMember } = await import('../members/member.js')
+    member = await mountMember(header, banner)
+  }
+  if (member?.redirecting) {
+    root.textContent = '공방으로 돌아가는 중이에요.'
+  } else if (membership && (location.pathname === '/admin' || params.get('admin') === '1')) {
+    if (member.account?.admin) {
+      const { showAdmin } = await import('../members/admin.js')
+      await showAdmin(root)
+    } else {
+      root.replaceChildren(el('h1', '', '관리자 전용 화면입니다.'), link('공방 목록으로', '/'))
+    }
+  } else if (location.pathname === '/public') await showPublicList(root)
   else if (location.pathname.startsWith('/p/')) await showPublicDetail(root, location.pathname.slice(3))
   else if (location.pathname === '/moderation') showModeration(root)
   else if (caseId && params.get('publication') === '1') await showPublicPublication(root, base, caseId)
