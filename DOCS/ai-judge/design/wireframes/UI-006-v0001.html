@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Judge · 마감 후 15초 검토</title>
+  <style>
+    :root { color-scheme: light; --ink:#17232d; --quiet:#526370; --paper:#f2f5f6; --amber:#a06618; --a:#1d4f81; --b:#773d56; font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
+    *, *::before, *::after { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); }
+    header { background:#fcfcf9; border-bottom:1px solid #ccd5d8; }
+    header div, main { width:min(1120px,calc(100% - 48px)); margin-inline:auto; }
+    header div { min-height:66px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    header strong { font:700 27px Georgia,serif; letter-spacing:-.045em; }
+    header span, .quiet { color:var(--quiet); font-size:13px; }
+    main { padding-block:42px 48px; }
+    h1, h2, p { margin:0; }
+    h1 { margin-top:5px; font-size:clamp(26px,4.4vw,43px); line-height:1.16; letter-spacing:-.055em; }
+    .eyebrow { color:#805111; font-size:14px; font-weight:750; }
+    .lead { margin-top:10px; color:var(--quiet); font-size:14px; line-height:1.55; }
+    .layout { margin-top:26px; display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,1.12fr) minmax(0,1fr); gap:14px; }
+    .side { --accent:var(--a); --wash:#eaf1f7; --tile:#fbfdff; display:flex; flex-direction:column; justify-content:space-between; min-width:0; padding:19px; border:1px solid color-mix(in srgb,var(--accent) 20%, #e3e8ea); background:var(--wash); border-radius:12px; }
+    .side-b { --accent:var(--b); --wash:#f3ebef; --tile:#fffafd; }
+    .side h2 { color:var(--accent); font-size:16px; letter-spacing:-.025em; }
+    .seat { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+    .seat span { color:var(--accent); font-size:12px; }
+    .evidence { margin:32px 0 18px; min-height:170px; display:flex; flex-direction:column; justify-content:flex-end; list-style:none; padding:0 5px 11px; border-bottom:3px solid var(--accent); border-radius:0 0 24px 24px; }
+    .evidence li { background:var(--tile); border:1px solid color-mix(in srgb,var(--accent) 50%, white); border-left:3px solid var(--accent); border-radius:5px; padding:10px; line-height:1.4; font-size:14px; box-shadow:0 2px 0 #19252d14; }
+    .evidence li:first-child { transform:rotate(-2deg); margin-inline:8px 2px; }
+    .evidence li + li { transform:rotate(1deg); margin-top:-2px; margin-inline:0 5px; }
+    .evidence small { color:var(--accent); display:block; margin-bottom:3px; font-size:11px; font-weight:750; }
+    .work { position:relative; align-self:stretch; text-align:center; border:1px solid #d7d0bc; background:#fdfcf7; border-radius:12px; padding:15px 14px 19px; }
+    .judge { display:flex; justify-content:center; gap:7px; align-items:center; color:#805111; font-size:13px; font-weight:750; }
+    .judge img { width:21px; height:24px; object-fit:contain; }
+    .meter { /* The ring and needle express elapsed time only. */
+      --arc:0deg; --needle:-135deg; position:relative; width:min(100%,246px); aspect-ratio:1; margin:5px auto -17px; }
+    .track, .ticks, .fill { position:absolute; inset:0; border-radius:50%; }
+    .track, .fill { mask:radial-gradient(transparent 0 61%,#000 62% 69%,transparent 70%); }
+    .track { background:conic-gradient(from 225deg,#e7e0cd 0 270deg,transparent 270deg); }
+    .fill { background:conic-gradient(from 225deg,#b1792c 0 var(--arc),transparent var(--arc)); }
+    .ticks { inset:8%; background:repeating-conic-gradient(from 225deg,#b49a6a 0 1deg,transparent 1deg 9deg); mask:radial-gradient(transparent 0 66%,#000 67% 69%,transparent 70%); clip-path:polygon(0 0,100% 0,100% 100%,50% 50%,0 100%); }
+    .needle { position:absolute; height:39%; width:3px; top:11%; left:calc(50% - 1.5px); transform-origin:50% 100%; transform:rotate(var(--needle)); border-radius:3px; background:#88560f; }
+    .pivot { position:absolute; width:11px; height:11px; margin:-5.5px; left:50%; top:50%; background:#88560f; border:2px solid #fff8e8; border-radius:50%; }
+    .reading { position:absolute; inset:56% 5% auto; display:grid; gap:2px; }
+    .reading strong { font-size:39px; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.055em; }
+    .reading small { color:#78592b; font-size:12px; }
+    .status { font-size:18px; letter-spacing:-.035em; line-height:1.32; }
+    .detail { margin:7px auto 0; min-height:2.7em; max-width:28ch; color:var(--quiet); font-size:13px; line-height:1.4; }
+    .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; list-style:none; padding:0; margin:13px 0 0; color:var(--quiet); font-size:11px; }
+    .steps li { padding-top:6px; border-top:2px solid #e6ddc8; }
+    .steps [aria-current="step"] { border-color:#98601e; color:#724a0e; font-weight:750; }
+    .actions { margin-top:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+    .actions div { display:flex; gap:6px; flex-wrap:wrap; }
+    button { font:inherit; font-size:13px; color:var(--ink); min-height:44px; border:1px solid #a7b5bd; border-radius:7px; background:#fff; padding:6px 13px; cursor:pointer; }
+    button:focus-visible { outline:3px solid var(--a); outline-offset:2px; }
+    .sr { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    [hidden] { display:none !important; }
+    .verdict { display:grid; place-content:center; min-height:286px; padding-block:10px; }
+    .verdict h2 { font-size:19px; }
+    .ratio { margin:12px 0; font-size:35px; font-weight:750; letter-spacing:-.04em; }
+    .ratio span:first-child { color:var(--a); }
+    .ratio span:last-child { color:var(--b); }
+    @media(max-width:760px) {
+      header div, main { width:calc(100% - 28px); }
+      main { padding-block:27px 34px; }
+      .layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:19px; }
+      .work { grid-row:1; grid-column:1/-1; }
+      .side { padding:11px 8px; }
+      .side h2 { font-size:14px; }
+      .seat span { font-size:10px; }
+      .evidence { margin:12px 0 9px; min-height:100px; padding-inline:0; }
+      .evidence li { font-size:11px; padding:6px; overflow-wrap:anywhere; }
+      .evidence li:first-child { margin-left:3px; }
+      .evidence li + li { margin-right:3px; }
+    }
+    @media(prefers-reduced-motion:reduce) { .needle { visibility:hidden; } }
+  </style>
+</head>
+<body>
+  <header><div><strong>AI Judge</strong><span>검토 화면 · 가상 예시</span></div></header>
+  <main>
+    <p class="eyebrow">30초 공방 종료</p>
+    <h1>공동 숙소 예약금 환불</h1>
+    <p class="lead" id="summary">접수된 양쪽 문장의 근거를 확인하고 있어요.</p>
+    <div class="layout">
+      <section class="side" aria-labelledby="seat-a">
+        <div class="seat"><h2 id="seat-a">A측 근거</h2><span>접수 2건</span></div>
+        <ol class="evidence">
+          <li><small>접수 3</small>분담을 약속한 기록이 있어요.</li>
+          <li><small>접수 1</small>예약금을 먼저 냈어요.</li>
+        </ol>
+        <p class="quiet">마감 기록 확정</p>
+      </section>
+      <section class="work" aria-label="판사 검토">
+        <p class="judge"><img src="../../../../public/assets/justice.svg" alt="">기본 판사</p>
+        <div id="review">
+          <div class="meter" aria-hidden="true">
+            <div class="track"></div><div class="ticks"></div><div class="fill"></div><div class="needle"></div><div class="pivot"></div>
+            <div class="reading"><strong id="timer">00:15</strong><small id="timer-label">검토 기준 시간</small></div>
+          </div>
+          <progress class="sr" id="elapsed" max="15" value="0" aria-label="검토 경과 시간"></progress>
+          <h2 class="status" id="status" role="status">마감된 접수 기록을 확인하고 있어요</h2>
+          <p class="detail" id="detail">이 사건에서 접수한 양쪽 기록을 불러와요.</p>
+          <ol class="steps" aria-label="검토 순서">
+            <li aria-current="step">마감본 확인</li><li>양쪽 근거 대조</li><li>판결문 준비</li>
+          </ol>
+        </div>
+        <div class="verdict" id="verdict" hidden>
+          <h2>AI 판결문</h2>
+          <p class="ratio"><span>A 60</span> : <span>B 40</span></p>
+          <p class="quiet">가상 자료의 주장 지지도</p>
+        </div>
+      </section>
+      <section class="side side-b" aria-labelledby="seat-b">
+        <div class="seat"><h2 id="seat-b">B측 근거</h2><span>접수 2건</span></div>
+        <ol class="evidence">
+          <li><small>접수 4</small>취소 시점은 사전에 알렸어요.</li>
+          <li><small>접수 2</small>취소 규정을 확인했어요.</li>
+        </ol>
+        <p class="quiet">마감 기록 확정</p>
+      </section>
+    </div>
+    <div class="actions">
+      <p class="quiet">예시의 접수 목록과 판결은 고정된 자료예요.</p>
+      <div><button id="restart" type="button">검토 다시 보기</button><button id="delayed" type="button">판결 지연 예시</button></div>
+    </div>
+    <p id="announce" class="sr" role="status"></p>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id)
+    const meter = document.querySelector('.meter')
+    const steps = [...document.querySelectorAll('.steps li')]
+    const fast = matchMedia('(prefers-reduced-motion: reduce)')
+    const labels = [
+      ['마감된 접수 기록을 확인하고 있어요','이 사건에서 접수한 양쪽 기록을 불러와요.'],
+      ['양쪽 근거를 대조하고 있어요','접수 원문과 양쪽이 확인한 문구를 비교해요.'],
+      ['판결문에 넣을 근거를 확인하고 있어요','근거와 이유를 확인한 뒤 결과를 보여줘요.'],
+      ['판결문을 준비하는 중이에요','검토 기준 시간이 지났어요. 결과가 준비되면 보여줘요.']
+    ]
+    let frame
+    let step
+    let lastSecond
+
+    function setStep(index) {
+      if (step === index) return
+      step = index
+      byId('status').textContent = labels[index][0]
+      byId('detail').textContent = labels[index][1]
+      steps.forEach((item, position) => {
+        if (position === Math.min(index, 2)) item.setAttribute('aria-current','step')
+        else item.removeAttribute('aria-current')
+      })
+    }
+
+    function start(delayResult) {
+      cancelAnimationFrame(frame)
+      byId('review').hidden = false
+      byId('verdict').hidden = true
+      byId('summary').textContent = '접수된 양쪽 문장의 근거를 확인하고 있어요.'
+      byId('announce').textContent = ''
+      byId('timer-label').textContent = '검토 기준 시간'
+      step = -1
+      lastSecond = -1
+      const began = performance.now()
+      const readyAt = delayResult ? 20 : 15
+      function render(now) {
+        const elapsed = Math.max(0,(now - began) / 1000)
+        const remaining = Math.max(0,Math.ceil(15 - elapsed))
+        const fraction = Math.min(1,(fast.matches ? Math.floor(elapsed) : elapsed) / 15)
+        meter.style.setProperty('--arc',(fraction * 270) + 'deg')
+        meter.style.setProperty('--needle',(fraction * 270 - 135) + 'deg')
+        if (remaining !== lastSecond) {
+          lastSecond = remaining
+          byId('elapsed').value = 15 - remaining
+          byId('timer').textContent = '00:' + String(remaining).padStart(2,'0')
+        }
+        if (elapsed >= readyAt) {
+          byId('review').hidden = true
+          byId('verdict').hidden = false
+          byId('summary').textContent = '마감 기록의 근거를 검토했어요.'
+          byId('announce').textContent = 'AI 판결문이 준비됐어요.'
+          return
+        }
+        setStep(elapsed >= 15 ? 3 : elapsed >= 10 ? 2 : elapsed >= 4 ? 1 : 0)
+        if (elapsed >= 15) byId('timer-label').textContent = '검토 기준 시간 경과'
+        frame = requestAnimationFrame(render)
+      }
+      render(began)
+    }
+
+    byId('restart').addEventListener('click',() => start(false))
+    byId('delayed').addEventListener('click',() => start(true))
+    start(false)
+  </script>
+</body>
+</html>

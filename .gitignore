@@ -25,3 +25,12 @@ __pycache__/
 /DOCS/ai-judge/*
 !/DOCS/ai-judge/public-handoff.md
 !/DOCS/ai-judge/public-handoff.pdf
+!/DOCS/ai-judge/participant-guide.md
+!/DOCS/ai-judge/participant-guide.pdf
+!/DOCS/ai-judge/membership-plan.md
+!/DOCS/ai-judge/membership-plan.pdf
+!/DOCS/ai-judge/membership-development.md
+!/DOCS/ai-judge/membership-development.pdf
+!/DOCS/ai-judge/design/
+!/DOCS/ai-judge/screens/
+!/DOCS/ai-judge/verification/

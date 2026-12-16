@@ -1,28 +1,56 @@
-# Judgefight 공개 인계서
+# Judgefight 개발 인계서
 
-개정: 공개판 v1 · 작성일: 2026-12-05 KST
+공개판 2 · 2026-12-16 · 회원제 구현 기준 a3c95b0
 
-> **한눈에 보기**
-> - **핵심 내용** — Judgefight 소스의 구성, 로컬 실행과 검증 방법을 정리한다.
-> - **다음 행동** — README의 합성 평가 모드에서 공방, 판결, 공개·철회 흐름을 재검증한다.
+[저장소와 실행 예시](../../README.md) · [참가자 안내](participant-guide.md) · [기획안](membership-plan.md) · [개발·검증 기록](membership-development.md)
 
-## 서비스 범위
+## 어떤 상태에서 시작하나요?
 
-Judgefight는 두 사람이 같은 주제를 놓고 의견을 나누는 오락용 웹 게임이다. 두 참가자가 첫 의견을 작성하고 준비하면 60초 공방이 시작된다. 공방 종료 뒤에는 15초 검토를 거쳐 양쪽에 공통 판결 비율과 판단 이유를 제공한다. 기본·게이머·탐정 판사는 동일한 평가 기준을 사용한다. 동의한 공개본과 철회는 별도 경로에서 처리한다. [공개 서비스](https://judgefight.keyda.site)
+두 사람이 가벼운 주제로 겨루는 웹 게임이다. 기존 공개방 버전 c8c16db에서는 로그인 없이 참여한다. 방장이 1~5분 중 시간을 고르며 기본값은 3분이다. 양쪽 첫 의견이 모두 접수되면 시간이 흐른다. 15초 검토 뒤 두 참가자는 같은 판결 비율과 이유를 확인한다. 기본·게이머·탐정 판사는 평가 기준을 공유하고 말투만 바꾼다.
 
-## 소스와 실행 위치
+회원제 코드는 기본으로 꺼져 있다. 회원 모드에서는 비회원도 목록을 보고, 참여할 때 Google로 로그인한다. 양쪽 첫 의견이 모이면 계정당 하루 무료 1회를 먼저 사용한다. 쿠폰으로 받은 추가 참여권은 이월된다. 회원제 버전은 로컬에서 검증했다. 실서비스 전환은 남아 있다.
+
+## 소스에서 먼저 볼 곳
 
 | 경로 | 역할 |
 | --- | --- |
-| `public/` | 한국어 화면, 공방과 판결의 인터랙션, 판사 이미지 |
-| `src/server/` | 공방 API, 참가·공개 권한, 평가 워커, PostgreSQL 스키마 |
-| `scripts/preview/` | 개발 DB 마이그레이션과 로컬 서비스 시작 |
-| `scripts/staging/docker/` | Node.js 22.23.5로 고정한 이미지와 Docker 예시 |
-| `tests/` | 합성 자료를 사용하는 Node.js 및 브라우저 테스트 |
+| `public/members/`, `public/design/members.css` | 로비, 회원·쿠폰 화면, 관리자 페이지 |
+| `public/debate/`, `public/verdict/` | 저울, 핵심 근거 연출, 판결과 공개 |
+| `src/server/public-api/` | accounts.js에서 인증, wallet.js에서 참여권, membership.js에서 회원 요청 처리 |
+| `src/server/store/postgres/migrations/` | 020 계정, 021 참여권, 022 회원 공방 |
+| `scripts/preview/`, `src/server/public-worker.js` | DB 준비, 웹과 평가 워커 실행 |
+| `tests/browser/`, `tests/preparation/` | 실제 브라우저 조작과 회원 정책 검증 |
 
-웹과 평가 워커는 같은 PostgreSQL DB를 사용한다. OpenAI 연결을 사용하는 배포에서는 공급자 자격 증명을 워커 환경에서 관리한다. 스키마 변경은 개발 전용 DB에서 검증한다. [로컬 실행 안내](https://github.com/ksh00500/Ai_judge/blob/main/README.md)
+[화면 20장](screens/README.md)에서 현재 구현을 확인하고 [디자인 자료](design/README.md)에서 원화와 이전 시안을 볼 수 있다.
 
-## 배포에서 확인한 범위
+## 첫 로컬 실행
 
-운영에서 양쪽 준비, 60초 공방, 15초 검토와 최종 판결을 확인했다. Node.js 보안 교체 뒤에는 공개 입장과 세션 생성에 성공했고, 사후 공개 요청 표본 12건은 모두 정상 응답했다. 실제 운영에서 사용하는 환경 값과 운영 기록은 별도 관리한다.
+1. Node.js 22.23.5 이상인 22.x, PostgreSQL 18, PowerShell 7과 OpenSSL을 준비한다. 로컬 HTTPS 인증서 생성에 pwsh 명령이 필요하다.
+2. 저장소 루트에서 npm ci를 실행한다. [README](../../README.md)의 개발 DB 연결 예시를 따라 npm run db:migrate:preview를 실행한다.
+3. 웹과 워커에 같은 개발 DB를 지정하고 평가 모드를 fixture로 둔다. 터미널 두 개에서 각각 npm run dev:public과 npm run worker:public을 실행한다.
+4. 웹이 출력한 HTTPS 주소를 서로 다른 브라우저 프로필에서 연다. 공개방을 만들고 목록에서 입장해 양쪽이 첫 의견을 보낸 뒤 타이머와 공통 판결을 확인한다.
 
+## 실계정 없이 회원 기능 시험하기
+
+개발 DB와 분리된 일회용 PostgreSQL 인스턴스를 준비한다. 테스트 계정에는 시험용 스키마와 역할을 만들 권한이 필요하다. AI_JUDGE_TEST_DATABASE_URL에 테스트 연결 문자열을 설정한다. 이 값이 없으면 일부 통합 시험을 건너뛴다.
+
+```powershell
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+$env:AI_JUDGE_EVIDENCE_DIR = Join-Path $PWD '.local/test-output'
+New-Item -ItemType Directory -Force $env:AI_JUDGE_EVIDENCE_DIR
+npm test
+npm run test:browser:members
+node tests/browser/public-rooms.mjs
+npm run test:browser:public
+```
+
+기존 설치를 사용하려면 AI_JUDGE_PLAYWRIGHT_PATH에 패키지 디렉터리, AI_JUDGE_BROWSER_PATH에 브라우저 실행 파일, AI_JUDGE_TEST_OPENSSL에 OpenSSL 실행 파일의 절대 경로를 지정한다. 이번 시험에서 서버 65건과 브라우저 시나리오 3개를 통과했다. 외부 인증과 판결은 합성 응답으로 확인했다.
+
+## 회원 모드 전환 전 확인할 일
+
+1. 격리 환경에 020~022까지 적용하고 웹·워커의 DB 권한과 Docker 이미지를 확인한다. 기존 공방은 먼저 마치고 대기방은 다시 만든다.
+2. 웹에 AI_JUDGE_MEMBERSHIP=1과 AI_JUDGE_PUBLIC_ORIGIN을 설정한다. 같은 HTTPS 주소 뒤에 /api/v2/auth/callback을 붙여 Google 웹 클라이언트의 리디렉션 URI로 등록한다. 클라이언트 ID와 비밀값은 웹의 비밀 설정에만 둔다.
+3. 실제 로그인 후 계정 식별자를 확인해 AI_JUDGE_ADMIN_GOOGLE_SUBS에 등록한다. /admin에서 쿠폰 발급과 등록, 권한 분리를 확인한다. 신고 관리는 별도 운영자 인증을 유지한다.
+4. 프록시 설정 생성에 --membership을 적용한다. 실제 HTTPS 로그인, 취소 후 복귀, 재접속과 접근 제어를 확인한다. OpenAI 키는 워커에만 두고 실제 판결을 검증한다.
+5. 탈퇴·재가입 때의 당일 참여권과 기록 보존 기준을 확정한다. 전환 전 DB 복구와 이전 버전 복귀 절차를 검증한다.

@@ -1,0 +1,510 @@
+{
+  "cases": 10,
+  "accepted": 100,
+  "missing": 0,
+  "duplicate": 0,
+  "p95_ms": 130,
+  "clock": "same-host post-commit observer and opposite-seat DOM",
+  "samples": [
+    {
+      "case": 1,
+      "seq": 3,
+      "elapsed_ms": 173
+    },
+    {
+      "case": 1,
+      "seq": 4,
+      "elapsed_ms": 138
+    },
+    {
+      "case": 1,
+      "seq": 5,
+      "elapsed_ms": 45
+    },
+    {
+      "case": 1,
+      "seq": 6,
+      "elapsed_ms": 125
+    },
+    {
+      "case": 1,
+      "seq": 7,
+      "elapsed_ms": 41
+    },
+    {
+      "case": 1,
+      "seq": 8,
+      "elapsed_ms": 119
+    },
+    {
+      "case": 1,
+      "seq": 9,
+      "elapsed_ms": 51
+    },
+    {
+      "case": 1,
+      "seq": 10,
+      "elapsed_ms": 100
+    },
+    {
+      "case": 1,
+      "seq": 11,
+      "elapsed_ms": 46
+    },
+    {
+      "case": 1,
+      "seq": 12,
+      "elapsed_ms": 113
+    },
+    {
+      "case": 2,
+      "seq": 3,
+      "elapsed_ms": 32
+    },
+    {
+      "case": 2,
+      "seq": 4,
+      "elapsed_ms": 96
+    },
+    {
+      "case": 2,
+      "seq": 5,
+      "elapsed_ms": 46
+    },
+    {
+      "case": 2,
+      "seq": 6,
+      "elapsed_ms": 99
+    },
+    {
+      "case": 2,
+      "seq": 7,
+      "elapsed_ms": 32
+    },
+    {
+      "case": 2,
+      "seq": 8,
+      "elapsed_ms": 79
+    },
+    {
+      "case": 2,
+      "seq": 9,
+      "elapsed_ms": 130
+    },
+    {
+      "case": 2,
+      "seq": 10,
+      "elapsed_ms": 65
+    },
+    {
+      "case": 2,
+      "seq": 11,
+      "elapsed_ms": 111
+    },
+    {
+      "case": 2,
+      "seq": 12,
+      "elapsed_ms": 50
+    },
+    {
+      "case": 3,
+      "seq": 3,
+      "elapsed_ms": 79
+    },
+    {
+      "case": 3,
+      "seq": 4,
+      "elapsed_ms": 127
+    },
+    {
+      "case": 3,
+      "seq": 5,
+      "elapsed_ms": 61
+    },
+    {
+      "case": 3,
+      "seq": 6,
+      "elapsed_ms": 113
+    },
+    {
+      "case": 3,
+      "seq": 7,
+      "elapsed_ms": 48
+    },
+    {
+      "case": 3,
+      "seq": 8,
+      "elapsed_ms": 110
+    },
+    {
+      "case": 3,
+      "seq": 9,
+      "elapsed_ms": 48
+    },
+    {
+      "case": 3,
+      "seq": 10,
+      "elapsed_ms": 97
+    },
+    {
+      "case": 3,
+      "seq": 11,
+      "elapsed_ms": 51
+    },
+    {
+      "case": 3,
+      "seq": 12,
+      "elapsed_ms": 96
+    },
+    {
+      "case": 4,
+      "seq": 3,
+      "elapsed_ms": 83
+    },
+    {
+      "case": 4,
+      "seq": 4,
+      "elapsed_ms": 29
+    },
+    {
+      "case": 4,
+      "seq": 5,
+      "elapsed_ms": 75
+    },
+    {
+      "case": 4,
+      "seq": 6,
+      "elapsed_ms": 127
+    },
+    {
+      "case": 4,
+      "seq": 7,
+      "elapsed_ms": 59
+    },
+    {
+      "case": 4,
+      "seq": 8,
+      "elapsed_ms": 114
+    },
+    {
+      "case": 4,
+      "seq": 9,
+      "elapsed_ms": 51
+    },
+    {
+      "case": 4,
+      "seq": 10,
+      "elapsed_ms": 98
+    },
+    {
+      "case": 4,
+      "seq": 11,
+      "elapsed_ms": 50
+    },
+    {
+      "case": 4,
+      "seq": 12,
+      "elapsed_ms": 99
+    },
+    {
+      "case": 5,
+      "seq": 3,
+      "elapsed_ms": 51
+    },
+    {
+      "case": 5,
+      "seq": 4,
+      "elapsed_ms": 120
+    },
+    {
+      "case": 5,
+      "seq": 5,
+      "elapsed_ms": 47
+    },
+    {
+      "case": 5,
+      "seq": 6,
+      "elapsed_ms": 110
+    },
+    {
+      "case": 5,
+      "seq": 7,
+      "elapsed_ms": 49
+    },
+    {
+      "case": 5,
+      "seq": 8,
+      "elapsed_ms": 98
+    },
+    {
+      "case": 5,
+      "seq": 9,
+      "elapsed_ms": 34
+    },
+    {
+      "case": 5,
+      "seq": 10,
+      "elapsed_ms": 93
+    },
+    {
+      "case": 5,
+      "seq": 11,
+      "elapsed_ms": 32
+    },
+    {
+      "case": 5,
+      "seq": 12,
+      "elapsed_ms": 92
+    },
+    {
+      "case": 6,
+      "seq": 3,
+      "elapsed_ms": 78
+    },
+    {
+      "case": 6,
+      "seq": 4,
+      "elapsed_ms": 126
+    },
+    {
+      "case": 6,
+      "seq": 5,
+      "elapsed_ms": 74
+    },
+    {
+      "case": 6,
+      "seq": 6,
+      "elapsed_ms": 124
+    },
+    {
+      "case": 6,
+      "seq": 7,
+      "elapsed_ms": 66
+    },
+    {
+      "case": 6,
+      "seq": 8,
+      "elapsed_ms": 108
+    },
+    {
+      "case": 6,
+      "seq": 9,
+      "elapsed_ms": 75
+    },
+    {
+      "case": 6,
+      "seq": 10,
+      "elapsed_ms": 111
+    },
+    {
+      "case": 6,
+      "seq": 11,
+      "elapsed_ms": 54
+    },
+    {
+      "case": 6,
+      "seq": 12,
+      "elapsed_ms": 98
+    },
+    {
+      "case": 7,
+      "seq": 3,
+      "elapsed_ms": 54
+    },
+    {
+      "case": 7,
+      "seq": 4,
+      "elapsed_ms": 110
+    },
+    {
+      "case": 7,
+      "seq": 5,
+      "elapsed_ms": 36
+    },
+    {
+      "case": 7,
+      "seq": 6,
+      "elapsed_ms": 77
+    },
+    {
+      "case": 7,
+      "seq": 7,
+      "elapsed_ms": 141
+    },
+    {
+      "case": 7,
+      "seq": 8,
+      "elapsed_ms": 61
+    },
+    {
+      "case": 7,
+      "seq": 9,
+      "elapsed_ms": 101
+    },
+    {
+      "case": 7,
+      "seq": 10,
+      "elapsed_ms": 50
+    },
+    {
+      "case": 7,
+      "seq": 11,
+      "elapsed_ms": 85
+    },
+    {
+      "case": 7,
+      "seq": 12,
+      "elapsed_ms": 146
+    },
+    {
+      "case": 8,
+      "seq": 3,
+      "elapsed_ms": 60
+    },
+    {
+      "case": 8,
+      "seq": 4,
+      "elapsed_ms": 111
+    },
+    {
+      "case": 8,
+      "seq": 5,
+      "elapsed_ms": 43
+    },
+    {
+      "case": 8,
+      "seq": 6,
+      "elapsed_ms": 98
+    },
+    {
+      "case": 8,
+      "seq": 7,
+      "elapsed_ms": 49
+    },
+    {
+      "case": 8,
+      "seq": 8,
+      "elapsed_ms": 112
+    },
+    {
+      "case": 8,
+      "seq": 9,
+      "elapsed_ms": 47
+    },
+    {
+      "case": 8,
+      "seq": 10,
+      "elapsed_ms": 94
+    },
+    {
+      "case": 8,
+      "seq": 11,
+      "elapsed_ms": 31
+    },
+    {
+      "case": 8,
+      "seq": 12,
+      "elapsed_ms": 79
+    },
+    {
+      "case": 9,
+      "seq": 3,
+      "elapsed_ms": 105
+    },
+    {
+      "case": 9,
+      "seq": 4,
+      "elapsed_ms": 45
+    },
+    {
+      "case": 9,
+      "seq": 5,
+      "elapsed_ms": 94
+    },
+    {
+      "case": 9,
+      "seq": 6,
+      "elapsed_ms": 31
+    },
+    {
+      "case": 9,
+      "seq": 7,
+      "elapsed_ms": 84
+    },
+    {
+      "case": 9,
+      "seq": 8,
+      "elapsed_ms": 132
+    },
+    {
+      "case": 9,
+      "seq": 9,
+      "elapsed_ms": 62
+    },
+    {
+      "case": 9,
+      "seq": 10,
+      "elapsed_ms": 107
+    },
+    {
+      "case": 9,
+      "seq": 11,
+      "elapsed_ms": 52
+    },
+    {
+      "case": 9,
+      "seq": 12,
+      "elapsed_ms": 97
+    },
+    {
+      "case": 10,
+      "seq": 3,
+      "elapsed_ms": 80
+    },
+    {
+      "case": 10,
+      "seq": 4,
+      "elapsed_ms": 130
+    },
+    {
+      "case": 10,
+      "seq": 5,
+      "elapsed_ms": 62
+    },
+    {
+      "case": 10,
+      "seq": 6,
+      "elapsed_ms": 111
+    },
+    {
+      "case": 10,
+      "seq": 7,
+      "elapsed_ms": 45
+    },
+    {
+      "case": 10,
+      "seq": 8,
+      "elapsed_ms": 100
+    },
+    {
+      "case": 10,
+      "seq": 9,
+      "elapsed_ms": 36
+    },
+    {
+      "case": 10,
+      "seq": 10,
+      "elapsed_ms": 87
+    },
+    {
+      "case": 10,
+      "seq": 11,
+      "elapsed_ms": 34
+    },
+    {
+      "case": 10,
+      "seq": 12,
+      "elapsed_ms": 109
+    }
+  ]
+}

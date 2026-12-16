@@ -1,0 +1,406 @@
+TAP version 13
+# Subtest: TC-038–043: durable v2 setup, authorization, cutoff, replay and SSE notifications
+ok 1 - TC-038–043: durable v2 setup, authorization, cutoff, replay and SSE notifications
+  ---
+  duration_ms: 3060.0112
+  type: 'test'
+  ...
+# In the next major version (pg-connection-string v3.0.0 and pg v9.0.0), these modes will adopt standard libpq semantics, which have weaker security guarantees.
+# To prepare for this change:
+# - If you want the current behavior, explicitly use 'sslmode=verify-full'
+# - If you want libpq compatibility now, use 'uselibpqcompat=true&sslmode=verify-ca'
+# See https://www.postgresql.org/docs/current/libpq-ssl.html for libpq SSL mode definitions.
+# Subtest: a configured remote PostgreSQL host requires full certificate verification
+ok 2 - a configured remote PostgreSQL host requires full certificate verification
+  ---
+  duration_ms: 3.7866
+  type: 'test'
+  ...
+# Subtest: PostgreSQL rejects inconsistent TLS options before opening the pool
+ok 3 - PostgreSQL rejects inconsistent TLS options before opening the pool
+  ---
+  duration_ms: 0.3602
+  type: 'test'
+  ...
+# Subtest: BUG-012: audit logs cover input, authorization, logout and the configured request limit
+ok 4 - BUG-012: audit logs cover input, authorization, logout and the configured request limit
+  ---
+  duration_ms: 3671.5597
+  type: 'test'
+  ...
+# Subtest: BUG-013: v2 HTML, CSS and JavaScript declare UTF-8 and contain valid UTF-8
+ok 5 - BUG-013: v2 HTML, CSS and JavaScript declare UTF-8 and contain valid UTF-8
+  ---
+  duration_ms: 1928.6181
+  type: 'test'
+  ...
+# Subtest: public request quotas share one window across independent application listeners
+ok 6 - public request quotas share one window across independent application listeners
+  ---
+  duration_ms: 4073.9753
+  type: 'test'
+  ...
+# Subtest: verified proxy visitors have independent peer limits across shared application listeners
+ok 7 - verified proxy visitors have independent peer limits across shared application listeners
+  ---
+  duration_ms: 2435.6833
+  type: 'test'
+  ...
+# Subtest: proxy peer accepts one valid address only on the authorized loopback path
+ok 8 - proxy peer accepts one valid address only on the authorized loopback path
+  ---
+  duration_ms: 1.2545
+  type: 'test'
+  ...
+# Subtest: TC-009 and TC-019: initialization, rollback, and reopen preserve records
+ok 9 - TC-009 and TC-019: initialization, rollback, and reopen preserve records
+  ---
+  duration_ms: 125.3594
+  type: 'test'
+  ...
+# Subtest: TC-003, TC-004 and TC-005: one clock, exact boundary and idempotent replay
+ok 10 - TC-003, TC-004 and TC-005: one clock, exact boundary and idempotent replay
+  ---
+  duration_ms: 1248.3768
+  type: 'test'
+  ...
+# Subtest: TC-047, TC-048, TC-053, TC-054: mock API, strict evidence, budget races and UTC rollover
+ok 11 - TC-047, TC-048, TC-053, TC-054: mock API, strict evidence, budget races and UTC rollover
+  ---
+  duration_ms: 2472.0321
+  type: 'test'
+  ...
+# Subtest: TC-053: the monthly cap remains in force after increasing daily and per-case budgets
+ok 12 - TC-053: the monthly cap remains in force after increasing daily and per-case budgets
+  ---
+  duration_ms: 1854.0101
+  type: 'test'
+  ...
+# Subtest: TC-012, TC-015 and TC-016: failure, one retry, same input and participant sources
+ok 13 - TC-012, TC-015 and TC-016: failure, one retry, same input and participant sources
+  ---
+  duration_ms: 1204.3667
+  type: 'test'
+  ...
+# Subtest: TC-009: stored closing has one judgment after reclaiming an interrupted worker lease
+ok 14 - TC-009: stored closing has one judgment after reclaiming an interrupted worker lease
+  ---
+  duration_ms: 177.4233
+  type: 'test'
+  ...
+# Subtest: TC-013: late provisional result cannot alter a closed round
+ok 15 - TC-013: late provisional result cannot alter a closed round
+  ---
+  duration_ms: 47.5273
+  type: 'test'
+  ...
+# Subtest: a case-scoped evaluation tick leaves other saved cases untouched
+ok 16 - a case-scoped evaluation tick leaves other saved cases untouched
+  ---
+  duration_ms: 60.3361
+  type: 'test'
+  ...
+# Subtest: OpenAI mode preserves the approved rubric, profiles, evidence boundary and case citations
+ok 17 - OpenAI mode preserves the approved rubric, profiles, evidence boundary and case citations
+  ---
+  duration_ms: 1123.769
+  type: 'test'
+  ...
+# Subtest: budget reservations are atomic and durable across case and UTC month boundaries
+ok 18 - budget reservations are atomic and durable across case and UTC month boundaries
+  ---
+  duration_ms: 132.1943
+  type: 'test'
+  ...
+# Subtest: competing provider calls cannot spend the same budget and refusals keep unknown usage reserved
+ok 19 - competing provider calls cannot spend the same budget and refusals keep unknown usage reserved
+  ---
+  duration_ms: 3.9948
+  type: 'test'
+  ...
+# Subtest: oversized input and out-of-snapshot references cannot produce a verdict
+ok 20 - oversized input and out-of-snapshot references cannot produce a verdict
+  ---
+  duration_ms: 77.3319
+  type: 'test'
+  ...
+# Subtest: two rooms share participant cost and token limits even as the participant changes sides
+ok 21 - two rooms share participant cost and token limits even as the participant changes sides
+  ---
+  duration_ms: 2268.4561
+  type: 'test'
+  ...
+# Subtest: the provider cannot send another input-count request once participant API calls are used
+ok 22 - the provider cannot send another input-count request once participant API calls are used
+  ---
+  duration_ms: 2442.9918
+  type: 'test'
+  ...
+# Subtest: an installed database carries unsettled participant reservations across the upgrade and UTC midnight
+ok 23 - an installed database carries unsettled participant reservations across the upgrade and UTC midnight
+  ---
+  duration_ms: 2648.3484
+  type: 'test'
+  ...
+# Subtest: the unrestricted worker budget records more than ten requests for the same participants
+ok 24 - the unrestricted worker budget records more than ten requests for the same participants
+  ---
+  duration_ms: 2434.6313
+  type: 'test'
+  ...
+# Subtest: BUG-011: reconcile confirmed zero and lost usage while preserving unknown reserves
+ok 25 - BUG-011: reconcile confirmed zero and lost usage while preserving unknown reserves
+  ---
+  duration_ms: 2152.165
+  type: 'test'
+  ...
+# Subtest: BUG-011: legacy rows need an existing provider ID; unexpected cost halts the project
+ok 26 - BUG-011: legacy rows need an existing provider ID; unexpected cost halts the project
+  ---
+  duration_ms: 2084.1426
+  type: 'test'
+  ...
+# Subtest: TC-046, TC-050–052: provisional, fixed snapshot, retry ceiling, and ratio after the review gate
+ok 27 - TC-046, TC-050–052: provisional, fixed snapshot, retry ceiling, and ratio after the review gate
+  ---
+  duration_ms: 2434.8633
+  type: 'test'
+  ...
+# Subtest: OpenAI key spend and prepaid balance limits finish the case without a provider retry
+    # Subtest: api_key_spend_limit_exceeded
+    ok 1 - api_key_spend_limit_exceeded
+      ---
+      duration_ms: 2417.4682
+      type: 'test'
+      ...
+    # Subtest: credit_balance_exhausted
+    ok 2 - credit_balance_exhausted
+      ---
+      duration_ms: 2432.8368
+      type: 'test'
+      ...
+    1..2
+ok 28 - OpenAI key spend and prepaid balance limits finish the case without a provider retry
+  ---
+  duration_ms: 4851.8768
+  type: 'test'
+  ...
+# Subtest: TC-052: a second worker reclaims the lease and ignores an older result
+ok 29 - TC-052: a second worker reclaims the lease and ignores an older result
+  ---
+  duration_ms: 2296.0691
+  type: 'test'
+  ...
+# Subtest: TC-046: Luna can publish after three seconds and never changes the result at cutoff
+ok 30 - TC-046: Luna can publish after three seconds and never changes the result at cutoff
+  ---
+  duration_ms: 5558.206
+  type: 'test'
+  ...
+# Subtest: TC-008: stale cursor requests a resync and history remains ordered
+ok 31 - TC-008: stale cursor requests a resync and history remains ordered
+  ---
+  duration_ms: 1182.8265
+  type: 'test'
+  ...
+# Subtest: TC-010 and TC-011: common judgment, separate voice and held outcome
+ok 32 - TC-010 and TC-011: common judgment, separate voice and held outcome
+  ---
+  duration_ms: 8.0041
+  type: 'test'
+  ...
+# Subtest: TC-020: an unknown source prevents judgment
+ok 33 - TC-020: an unknown source prevents judgment
+  ---
+  duration_ms: 1.6933
+  type: 'test'
+  ...
+# Subtest: provisional highlights select strong messages identifiable on their own side even with caveats
+ok 34 - provisional highlights select strong messages identifiable on their own side even with caveats
+  ---
+  duration_ms: 1.3296
+  type: 'test'
+  ...
+# Subtest: Google provider requires fixed HTTPS callback, PKCE and server-side userinfo
+ok 35 - Google provider requires fixed HTTPS callback, PKCE and server-side userinfo
+  ---
+  duration_ms: 39.6603
+  type: 'test'
+  ...
+# Subtest: Login binds each attempt to one browser, rejects replays and rotates independent sessions
+ok 36 - Login binds each attempt to one browser, rejects replays and rotates independent sessions
+  ---
+  duration_ms: 2398.8219
+  type: 'test'
+  ...
+# Subtest: Expired, cancelled, malformed and failed login attempts cannot create an account
+ok 37 - Expired, cancelled, malformed and failed login attempts cannot create an account
+  ---
+  duration_ms: 2154.7872
+  type: 'test'
+  ...
+# Subtest: Member room lifecycle, cross-device seats, daily gate, invitation rotation and paid-ticket consent
+ok 38 - Member room lifecycle, cross-device seats, daily gate, invitation rotation and paid-ticket consent
+  ---
+  duration_ms: 3504.315
+  type: 'test'
+  ...
+# Subtest: Maintenance, halted project, concurrent budget holds and provider fallback preserve tickets
+ok 39 - Maintenance, halted project, concurrent budget holds and provider fallback preserve tickets
+  ---
+  duration_ms: 2308.1989
+  type: 'test'
+  ...
+# Subtest: Member creation stores selected judge atomically and paginates older campaigns
+ok 40 - Member creation stores selected judge atomically and paginates older campaigns
+  ---
+  duration_ms: 1958.9306
+  type: 'test'
+  ...
+# Subtest: TC-001, TC-002, TC-014: invitation ownership, revisions, and private rooms
+ok 41 - TC-001, TC-002, TC-014: invitation ownership, revisions, and private rooms
+  ---
+  duration_ms: 1260.4604
+  type: 'test'
+  ...
+# Subtest: only opted-in waiting room titles can be listed by an active browser session
+ok 42 - only opted-in waiting room titles can be listed by an active browser session
+  ---
+  duration_ms: 2067.9233
+  type: 'test'
+  ...
+# Subtest: concurrent public joins share one seat and preserve the existing invite and preparation flows
+ok 43 - concurrent public joins share one seat and preserve the existing invite and preparation flows
+  ---
+  duration_ms: 2318.2032
+  type: 'test'
+  ...
+# Subtest: waiting room routes use recovery lock and the shared join request limit
+ok 44 - waiting room routes use recovery lock and the shared join request limit
+  ---
+  duration_ms: 2253.3782
+  type: 'test'
+  ...
+# Subtest: new rooms default to three minutes and spread the existing three review slots over the round
+ok 45 - new rooms default to three minutes and spread the existing three review slots over the round
+  ---
+  duration_ms: 2484.5042
+  type: 'test'
+  ...
+# Subtest: only a host can change the duration before start, and create retries keep the original input
+ok 46 - only a host can change the duration before start, and create retries keep the original input
+  ---
+  duration_ms: 2194.3713
+  type: 'test'
+  ...
+# Subtest: rooms created by the older release retain their stored start and deadline
+ok 47 - rooms created by the older release retain their stored start and deadline
+  ---
+  duration_ms: 1941.2213
+  type: 'test'
+  ...
+# Subtest: ASVS 2.4.1: limits case creation, invitation and joining before parsing a request
+ok 48 - ASVS 2.4.1: limits case creation, invitation and joining before parsing a request
+  ---
+  duration_ms: 1400.2301
+  type: 'test'
+  ...
+# Subtest: ASVS 2.4.1: new guest sessions share the actual peer limit across forwarded headers
+ok 49 - ASVS 2.4.1: new guest sessions share the actual peer limit across forwarded headers
+  ---
+  duration_ms: 315.8477
+  type: 'test'
+  ...
+# Subtest: ASVS 7.4.4: logout closes existing subscriptions and revokes the token across restarts
+ok 50 - ASVS 7.4.4: logout closes existing subscriptions and revokes the token across restarts
+  ---
+  duration_ms: 187.04
+  type: 'test'
+  ...
+# Subtest: coupon capacity, per-campaign redemption, expiration, stop and admin-only actions
+ok 51 - coupon capacity, per-campaign redemption, expiration, stop and admin-only actions
+  ---
+  duration_ms: 2136.745
+  type: 'test'
+  ...
+# Subtest: paired debit across KST midnight, one-time compensation and simultaneous starts
+ok 52 - paired debit across KST midnight, one-time compensation and simultaneous starts
+  ---
+  duration_ms: 1810.7994
+  type: 'test'
+  ...
+# Subtest: archives private content after 30 days while both saved receipts still withdraw the public copy
+ok 53 - archives private content after 30 days while both saved receipts still withdraw the public copy
+  ---
+  duration_ms: 2594.3396
+  type: 'test'
+  ...
+# Subtest: TC-057–060: publication revisions, visitor boundaries, recovery and target-specific moderation
+ok 54 - TC-057–060: publication revisions, visitor boundaries, recovery and target-specific moderation
+  ---
+  duration_ms: 2639.5931
+  type: 'test'
+  ...
+# Subtest: the staging audit collector reads only projected events and service roles cannot change recorded events
+ok 55 - the staging audit collector reads only projected events and service roles cannot change recorded events
+  ---
+  duration_ms: 877.488
+  type: 'test'
+  ...
+# Subtest: invite ingress keeps its flow over verified TLS and has no plaintext listener
+ok 56 - invite ingress keeps its flow over verified TLS and has no plaintext listener
+  ---
+  duration_ms: 919.3334
+  type: 'test'
+  ...
+# Subtest: staging web and worker roles can reserve, debit, settle and refund without owning any tables
+ok 57 - staging web and worker roles can reserve, debit, settle and refund without owning any tables
+  ---
+  duration_ms: 2157.9292
+  type: 'test'
+  ...
+# Subtest: Authelia TLS uses the service hostname while keeping the public HTTP host
+ok 58 - Authelia TLS uses the service hostname while keeping the public HTTP host
+  ---
+  duration_ms: 1231.7122
+  type: 'test'
+  ...
+# Subtest: operator ingress requires both a verified provider session and a fresh second-factor ticket
+ok 59 - operator ingress requires both a verified provider session and a fresh second-factor ticket
+  ---
+  duration_ms: 76.6811
+  type: 'test'
+  ...
+# Subtest: operator revocation closes dormant sessions, preserves another operator and survives restart
+ok 60 - operator revocation closes dormant sessions, preserves another operator and survives restart
+  ---
+  duration_ms: 205.0012
+  type: 'test'
+  ...
+# Subtest: a restored database stays private until verified withdrawals and deletions replay atomically
+ok 61 - a restored database stays private until verified withdrawals and deletions replay atomically
+  ---
+  duration_ms: 2265.1371
+  type: 'test'
+  ...
+# Subtest: scheduled retention waits for recovery, then removes only due content using the maintenance role
+ok 62 - scheduled retention waits for recovery, then removes only due content using the maintenance role
+  ---
+  duration_ms: 1034.5831
+  type: 'test'
+  ...
+# Subtest: retention removes due private rooms and preserves public cases, active jobs and billed usage
+ok 63 - retention removes due private rooms and preserves public cases, active jobs and billed usage
+  ---
+  duration_ms: 1839.2324
+  type: 'test'
+  ...
+1..63
+# tests 65
+# suites 0
+# pass 65
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 39051.4464

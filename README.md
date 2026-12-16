@@ -4,6 +4,16 @@
 
 [서비스](https://judgefight.keyda.site) · [참가자 안내](DOCS/ai-judge/participant-guide.md) · [참가자 안내 PDF](DOCS/ai-judge/participant-guide.pdf) · [공개 인계서](DOCS/ai-judge/public-handoff.md) · [인계서 PDF](DOCS/ai-judge/public-handoff.pdf)
 
+## 개발을 이어받을 때
+
+[개발 인계서](DOCS/ai-judge/public-handoff.md)에서 실행 순서와 남은 연동 작업을 먼저 확인하세요. 회원 기능은 소스에 포함되어 있으며 기본 설정에서는 꺼져 있습니다. 회원 화면 검증에는 모의 로그인과 합성 판결을 사용했습니다.
+
+| 자료 | 내용 |
+| --- | --- |
+| [회원제 기획안](DOCS/ai-judge/membership-plan.md) · [PDF](DOCS/ai-judge/membership-plan.pdf) | 공개방, 하루 1회, 추가 참여권, 쿠폰과 관리자 정책 |
+| [개발·검증 기록](DOCS/ai-judge/membership-development.md) · [PDF](DOCS/ai-judge/membership-development.pdf) | 구현 결과, 시험 범위와 미검증 항목 |
+| [화면 20장](DOCS/ai-judge/screens/README.md) · [디자인 원본](DOCS/ai-judge/design/README.md) | 회원·관리자·공방 화면, 와이어프레임, 시안 5종과 판사 원화 |
+
 ## 회원 로비와 관리자
 
 회원 모드에서는 비회원도 공개 대기방을 봅니다. Google 로그인 후 방을 만들거나 목록, 초대 링크, 8자리 방 코드로 참여합니다. 한국 시간 자정에 계정마다 무료 1회가 생기며, 두 명의 첫 의견이 모두 접수될 때 각자 무료분부터 사용합니다. 쿠폰으로 받은 추가 참여권은 이월됩니다. 관리자 계정은 `/admin`에서 쿠폰과 참여권을 관리합니다.
@@ -17,7 +27,7 @@
 
 ## 로컬에서 실행
 
-Node.js 22.23.5 이상인 22.x, PostgreSQL 18, OpenSSL이 필요합니다. PostgreSQL은 개발 전용으로 준비하세요. 예시는 이미 연결 가능한 개발 DB를 사용합니다. PowerShell에서 실행합니다.
+Node.js 22.23.5 이상인 22.x, PostgreSQL 18, PowerShell 7(`pwsh`), OpenSSL이 필요합니다. PostgreSQL은 개발 전용으로 준비하세요. 예시는 이미 연결 가능한 개발 DB를 사용합니다. PowerShell에서 실행합니다.
 
 ```powershell
 npm ci
@@ -49,3 +59,7 @@ npm run worker:public
 - `npm run test:browser:public`은 Playwright와 Chromium으로 공방, 판결, 공개·철회 흐름을 확인합니다. `AI_JUDGE_PLAYWRIGHT_PATH`와 `AI_JUDGE_BROWSER_PATH`로 설치 위치를 지정할 수 있습니다.
 - 저장소 루트에서 `docker build -f scripts/staging/docker/Dockerfile -t ai-judge:local .`을 실행하여 서비스 이미지를 만들 수 있습니다. Docker 예시의 `judgefight.example.invalid`는 자신의 도메인으로 바꿔야 합니다.
 - 실제 OpenAI 호출에는 별도로 설정한 프로젝트와 워커 전용 자격 증명이 필요합니다. 요청을 보내기 전에는 프로젝트 권한과 지출 한도를 확인하세요. 서비스 소스와 예시 설정은 로컬 검수와 공개 저장소용으로 제공됩니다.
+
+## 보관 기간 점검용 SQL
+
+개발 DB에서 psql로 실행하는 읽기 전용 집계입니다. [공개 판결 점검](scripts/staging/check-public-retention.sql)은 종료 후 720시간이 지난 공개 사건을 집계합니다. [삭제 대상 미리 보기](scripts/staging/retention-dry-run.sql)는 psql의 `-v` 옵션으로 기준 시각 `as_of`, 미시작 방의 시간 기준 `unstarted_hours`, 비공개 사건과 감사 기록의 일수 기준 `private_days`, `audit_days`를 받습니다. 두 스크립트 모두 결과를 집계한 뒤 롤백합니다.
