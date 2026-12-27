@@ -90,9 +90,16 @@ async function beginRound(host, guest, origin, caseId, seconds) {
   ])
   assert.equal(first.status(), 200)
   assert.equal((await first.json()).phase, 'preparing')
+  // The guest response can precede the host's asynchronous setup redraw.
+  await host.getByText('A 대기 / B 첫 의견 접수', { exact: true }).waitFor()
   assert.deepEqual(await Promise.all([timer(host).count(), timer(guest).count()]), [0, 0])
   await host.getByLabel(firstOpinion).fill('나눠 주기 쉬운 간식을 준비하면 좋아요.')
-  await host.getByRole('button', { name: '첫 의견 보내기' }).click()
+  const [second] = await Promise.all([
+    responseFor(host, 'PUT', base + '/readiness/me'),
+    host.getByRole('button', { name: '첫 의견 보내기' }).click()
+  ])
+  assert.equal(second.status(), 200)
+  assert.equal((await second.json()).phase, 'live')
   await Promise.all([assertTimer(host, seconds), assertTimer(guest, seconds)])
   const rooms = await Promise.all([host, guest].map(async page => {
     const response = await page.request.get(origin + '/api/v2' + base)
