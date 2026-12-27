@@ -72,6 +72,8 @@ test('TC-047, TC-048, TC-053, TC-054: mock API, strict evidence, budget races an
       assert.match(rules, /오류[^.]*누락[^.]*(인정하지 않|배제|제외)/)
       assert.match(rules, /틀린 계산만으로는 반박 점수를 주지 않는다/)
       assert.match(rules, /모순/)
+      assert.match(rules, /비교하는 질문.*자기 선택지.*연결은 3점/)
+      assert.match(rules, /대칭인 논리는 같은 점수/)
       assert.match(generation.instructions, /반복은 가산하지 않는다/)
       assert.match(generation.instructions, /짧은 한마디라도 4/)
       assert.match(generation.instructions, /근거 50, 연결 30, 반박 20/)

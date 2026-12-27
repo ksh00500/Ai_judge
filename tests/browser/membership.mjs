@@ -8,6 +8,18 @@ const f = await members()
 const errors = []
 const pages = []
 const button = (p, name) => p.getByRole('button', { name, exact: true })
+async function startFromSecondSeat(page, opinion) {
+  // A's acknowledgement may arrive before B receives the preparation update.
+  await page.getByText('A 첫 의견 접수 / B 대기', { exact: true }).waitFor()
+  await page.getByLabel('내 첫 의견').fill(opinion)
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'PUT' &&
+      new URL(r.url()).pathname.endsWith('/readiness/me')),
+    button(page, '첫 의견 보내기').click()
+  ])
+  assert.equal(response.status(), 200)
+  assert.equal((await response.json()).phase, 'live')
+}
 async function shot(p, label) {
   await p.evaluate(() => document.fonts.ready)
   if (process.env.AI_JUDGE_EVIDENCE_DIR) await p.screenshot({ fullPage: true, animations: 'disabled',
@@ -56,8 +68,7 @@ try {
   await a.getByLabel('내 첫 의견').fill('약속한 시각을 지켜야 상대의 시간도 존중하는 거예요.')
   await button(a, '첫 의견 보내기').click()
   await button(a, '첫 의견 취소').waitFor()
-  await b.getByLabel('내 첫 의견').fill('지연을 미리 알렸다면 사정을 고려해야 해요.')
-  await button(b, '첫 의견 보내기').click()
+  await startFromSecondSeat(b, '지연을 미리 알렸다면 사정을 고려해야 해요.')
   for (const p of [a,b]) await p.getByRole('timer').waitFor()
   await shot(b, 'live')
   f.setTime(f.now() + 181000)
@@ -115,8 +126,7 @@ try {
   await b.getByLabel('내 첫 의견').fill('과일은 나눠 먹기 좋아요.')
   await button(b, '첫 의견 보내기 · 추가 참여권 1장 사용').click()
   await button(b, '첫 의견 취소').waitFor()
-  await c.getByLabel('내 첫 의견').fill('씻기 어려워서 과자가 좋아요.')
-  await button(c, '첫 의견 보내기').click()
+  await startFromSecondSeat(c, '씻기 어려워서 과자가 좋아요.')
   for (const p of [b,c]) await p.getByRole('timer').waitFor()
   await b.getByRole('button', { name: /^내 정보/ }).click()
   await b.getByText('오늘 무료 0회 · 추가 2장', { exact: true }).waitFor()
