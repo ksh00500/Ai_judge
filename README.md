@@ -12,6 +12,15 @@ AI는 근거, 주제와의 연결, 반박을 각각 0~4점으로 평가합니다
 
 [서비스](https://judgefight.keyda.site) · [참가자 안내](DOCS/ai-judge/participant-guide.md) · [참가자 안내 PDF](DOCS/ai-judge/participant-guide.pdf) · [공개 인계서](DOCS/ai-judge/public-handoff.md) · [인계서 PDF](DOCS/ai-judge/public-handoff.pdf)
 
+## 소개 사이트
+
+공개 서버의 `/intro/`에서 소개 사이트를 엽니다. 루트 주소는 기존 게임 로비로 연결됩니다. [소개 페이지](public/intro/index.html)는 `public/intro/` 전체를 복사해 파일로 열 수도 있습니다. 게임 입장과 개인정보 처리방침은 실제 서비스로 연결됩니다.
+
+네 가지 공방은 예시 데이터로 진행한 판결을 재현합니다. 방문자가 한쪽을 골라도 답을 저장하거나 새 AI 요청을 보내지 않습니다. 대사와 비율은 [intro.js](public/intro/intro.js), 원화·영상·공유용 미리보기는 [media](public/intro/media)에 있습니다. 문구를 바꿀 때는 한국어 글꼴에 새 글자가 포함되는지 확인하세요. 웹폰트는 페이지에 쓰인 글자로 줄였고 [글꼴 사용 조건](public/intro/fonts/licenses.html)을 함께 제공합니다.
+
+- `node --test tests/bootstrap/intro.public.test.js`로 소개 경로와 영상 구간 전송을 시험합니다.
+- `npm run test:browser:intro`로 로컬 HTTPS 서버에서 데스크톱과 모바일 크기의 소개 사이트를 확인합니다. 아래 브라우저 테스트와 같은 Playwright 설정을 사용하며, H.264를 재생할 수 있는 브라우저가 필요합니다.
+
 ## 개발을 이어받을 때
 
 [개발 인계서](DOCS/ai-judge/public-handoff.md)에서 실행 순서와 검증 범위를 먼저 확인하세요. 공개 서비스는 Google 로그인을 사용합니다. 로컬 기본 설정에서는 회원 기능이 꺼져 있으며, 회원 화면 시험에는 모의 로그인과 합성 판결을 사용합니다.

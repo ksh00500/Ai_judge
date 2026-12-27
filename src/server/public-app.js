@@ -1,6 +1,7 @@
 import { createServer } from 'node:https'
-import { readFile } from 'node:fs/promises'
+import fs from 'node:fs/promises'
 import { resolve, extname, sep } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { createMembershipFromEnv } from './public-api/accounts.js'
 import { createPublicRouter } from './public-api/router.js'
@@ -8,6 +9,40 @@ import { PublicError, send } from './public-api/common.js'
 import { createPublicRequestLimits } from './store/postgres/request-limits.js'
 
 const publicRoot = fileURLToPath(new URL('../../public/', import.meta.url))
+
+// Only this public clip supports seeking. Never pass a request path to fs.open.
+async function introVideo(request, response) {
+  const file = await fs.open(resolve(publicRoot, 'intro/media/intro.mp4'), 'r').catch(() => {
+    throw new PublicError('NOT_FOUND')
+  })
+  try {
+    const stat = await file.stat()
+    if (!stat.isFile()) throw new PublicError('NOT_FOUND')
+    const { size } = stat
+    const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' }
+    let start = 0
+    let end = size - 1
+    // HEAD describes the full representation. We do not issue If-Range validators.
+    const range = request.method === 'GET' && !request.headers['if-range'] && request.headers.range
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/i.exec(range)
+      if (match) {
+        start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]))
+        if (match[1] && match[2]) end = Math.min(end, Number(match[2]))
+      }
+      if (!match || start > end) {
+        response.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + size, 'Content-Length': 0 })
+        return response.end()
+      }
+      headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size
+    }
+    response.writeHead(range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1 })
+    if (request.method === 'HEAD' || !size) return response.end()
+    await pipeline(file.createReadStream({ start, end }), response)
+  } finally {
+    await file.close()
+  }
+}
 
 export async function createPublicApplication({ db, authorizeOperator = () => null,
   membership = createMembershipFromEnv(), evaluationMode = 'fixture', publicationReady = () => true, logger = () => {}, auditLogger, resolvePeer }) {
@@ -38,14 +73,23 @@ export async function createPublicApplication({ db, authorizeOperator = () => nu
         return response.end()
       }
       if (url.pathname.startsWith('/api/')) return await api(request, response, url)
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        if (url.pathname === '/intro') {
+          response.writeHead(308, { Location: '/intro/' + url.search, 'Cache-Control': 'no-store' })
+          return response.end()
+        }
+        if (url.pathname === '/intro/media/intro.mp4') return await introVideo(request, response)
+      }
+      const intro = url.pathname === '/intro/'
       const relative = url.pathname === '/' || url.pathname === '/public' || url.pathname === '/moderation' || (membership && url.pathname === '/admin') ||
-        /^\/p\/[0-9a-f-]+$/i.test(url.pathname) ? 'index.html' : url.pathname.slice(1)
+        /^\/p\/[0-9a-f-]+$/i.test(url.pathname) ? 'index.html' : intro ? 'intro/index.html' : url.pathname.slice(1)
       const target = resolve(publicRoot, relative)
       const type = publicTypes[extname(target)]
-      if (request.method !== 'GET' || !target.startsWith(resolve(publicRoot) + sep) ||
+      if ((request.method !== 'GET' && !(intro && request.method === 'HEAD')) || !target.startsWith(resolve(publicRoot) + sep) ||
           !/^[a-z0-9][a-z0-9/.-]*$/.test(relative) || !type) throw new PublicError('NOT_FOUND')
       let data
-      try { data = await readFile(target) } catch { throw new PublicError('NOT_FOUND') }
+      try { data = await fs.readFile(target) } catch { throw new PublicError('NOT_FOUND') }
+      if (intro) response.setHeader('Content-Length', data.length)
       if (relative === 'index.html') {
         data = data.toString('utf8')
           .replace('data-evaluation-mode="fixture"', 'data-api-version="v2" data-membership="' +

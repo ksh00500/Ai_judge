@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffda49">
+  <meta name="description" content="친구랑 딱 3분, 채팅으로 한 판 붙어 보세요. AI 판사가 두 사람의 주장을 읽고 판결 비율과 이유를 알려줘요.">
+  <meta property="og:title" content="우리 둘 중 누가 맞아? | Judgefight">
+  <meta property="og:description" content="친구랑 3분 공방. 읽씹부터 게임 패배까지, AI 판사와 내 생각은 얼마나 같을까?">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:image" content="https://judgefight.keyda.site/intro/media/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="우리 둘 중 누가 맞아? 두 친구의 대화를 저울에 올리는 Judgefight AI 판사">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Judgefight · 우리 둘 중 누가 맞아? | AI 판사</title>
+  <link rel="icon" href="media/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="media/justice.webp" as="image">
+  <link rel="stylesheet" href="intro.css">
+  <script src="intro.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M3 12h17m-8-8 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="square"/>
+    </symbol>
+    <symbol id="close" viewBox="0 0 24 24">
+      <path d="M4 4l16 16M20 4 4 20" fill="none" stroke="currentColor" stroke-width="2.6"/>
+    </symbol>
+    <symbol id="spark" viewBox="0 0 64 78">
+      <path fill="currentColor" stroke="#16181e" stroke-width="4" stroke-linejoin="round" d="M32 2C29 30 25 34 2 39c23 4 27 9 30 37 4-28 7-33 30-37C39 34 36 30 32 2Z"/>
+    </symbol>
+    <symbol id="shock" viewBox="0 0 56 50">
+      <path d="M6 37 3 4l10 1-3 32zm12 3L33 2l9 6-21 34zm9 6 24-21 3 9-25 15Z" fill="currentColor"/>
+    </symbol>
+    <symbol id="bolt" viewBox="0 0 32 42">
+      <path fill="currentColor" d="M12 1h17L18 16l13-1L6 42l6-20H1Z"/>
+    </symbol>
+    <symbol id="chat" viewBox="0 0 46 40">
+      <path fill="currentColor" stroke="#16181e" stroke-width="3.6" stroke-linejoin="round" d="M4 6 41 2l2 25-18 2-11 9 1-8-10 1z"/>
+      <path d="m12 14 21-2m-20 9 13-1" fill="none" stroke="#16181e" stroke-width="3.2"/>
+    </symbol>
+  </svg>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="wordmark" href="#top" aria-label="Judgefight 맨 위로"><img width="53" height="49" src="media/mark.svg" alt="">Judgefight</a>
+      <nav aria-label="주요 메뉴" id="nav">
+        <a href="#cases">공방 미리보기</a>
+        <a href="#how">게임 방법</a>
+        <a href="#judges">판사 소개</a>
+        <a href="#faq">자주 묻는 질문</a>
+      </nav>
+      <a class="entry" href="https://judgefight.keyda.site/">게임 입장<svg class="ico up" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <button id="menu" aria-expanded="false" aria-controls="nav" aria-label="메뉴 열기"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <div class="sun" aria-hidden="true"></div>
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <div class="kicker"><svg class="ico" aria-hidden="true"><use href="#bolt"/></svg>실시간 AI 판결 게임</div>
+          <h1 id="title"><span>우리 둘 중</span> <strong>누가 맞아?</strong><svg class="shock" aria-hidden="true"><use href="#shock"/></svg></h1>
+          <p>친구랑 딱 <b>3분</b>, 채팅으로 한 판 붙어 보세요.<br>AI 판사가 몇 대 몇인지, 이유까지 알려줘요.</p>
+          <div class="hero-actions">
+            <a class="action" href="https://judgefight.keyda.site/">친구랑 한 판<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <button class="movie" aria-haspopup="dialog"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>소개 영상 보기</button>
+          </div>
+        </div>
+        <div class="art" aria-hidden="true">
+          <div class="ink-dots"></div>
+          <svg viewBox="0 0 64 78" class="pop pop-1"><use href="#spark"/></svg>
+          <svg viewBox="0 0 64 78" class="pop pop-2"><use href="#spark"/></svg>
+          <svg viewBox="0 0 64 78" class="pop pop-3"><use href="#spark"/></svg>
+          <svg viewBox="0 0 64 78" class="pop pop-4"><use href="#spark"/></svg>
+          <img class="lady" src="media/justice.webp" fetchpriority="high" width="980" height="1470" alt="">
+          <div class="balance">
+            <svg class="scale" viewBox="0 0 700 286" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="gold" x1="0" y1="0" x2=".15" y2="1">
+                  <stop stop-color="#fff9be"/><stop offset=".48" stop-color="#ffd965"/>
+                  <stop offset=".51" stop-color="#ea9938"/><stop offset="1" stop-color="#ffce54"/>
+                </linearGradient>
+                <g id="tray" stroke="#141822" stroke-linejoin="round">
+                  <path d="M-103 168 0 0l103 168M0 0v160" fill="none" stroke-width="7"/>
+                  <path d="M-103 168 0 0l103 168M0 0v160" fill="none" stroke-width="3" stroke="#ffe98e"/>
+                  <path d="M-110 163Q0 250 110 163Z" fill="url(#gold)" stroke-width="5"/>
+                  <path d="M-84 175Q0 231 84 175Q0 214-84 175Z" fill="#ae5623" stroke="none"/>
+                  <rect x="-114" y="157" width="228" height="12" rx="6" fill="#ffdf70" stroke-width="4"/>
+                  <path d="M-98 162H97" stroke="#fff9c0" stroke-width="3"/>
+                </g>
+              </defs>
+              <g stroke="#141822" stroke-linejoin="round" stroke-width="5" fill="url(#gold)">
+                <path d="m350 0-14 33 9 30-6 126-14 29 25 29 25-29-14-29-6-126 9-30Z"/>
+                <path d="M350 73v124" stroke="#fff2a2" stroke-width="4"/>
+                <path d="m350 199-11 17 11 14 11-14Z" fill="#fff4b0" stroke-width="3"/>
+                <g class="beam">
+                  <g transform="translate(124 55)"><use class="pan" href="#tray"/></g>
+                  <g transform="translate(576 55)"><use class="pan" href="#tray"/></g>
+                  <path d="M70 55 94 39l18 9h187l51-13 51 13h187l18-9 24 16-24 16-18-9H401l-51 13-51-13H112l-18 9Z"/>
+                  <path d="M111 52h480" stroke="#fff6b6" stroke-width="3"/>
+                  <path d="m86 55 9-6 9 6-9 6Zm510 0 9-6 9 6-9 6Z" stroke-width="2" fill="#fff8dc"/>
+                  <circle cx="124" cy="55" r="10" stroke-width="4"/><circle cx="576" cy="55" r="10" stroke-width="4"/>
+                </g>
+                <circle cx="350" cy="55" r="35"/>
+                <circle cx="350" cy="55" r="25" fill="#fff4bc" stroke-width="3"/>
+                <path d="m350 37 6 12 12 6-12 6-6 12-6-12-12-6 12-6Z" fill="#191a22" stroke-width="1"/>
+              </g>
+            </svg>
+            <div class="quip quip-a"><b>A</b>내 톡만 읽씹?</div>
+            <div class="quip quip-b"><b>B</b>깜빡했다니까!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="cases" class="section wrap" aria-labelledby="cases-title">
+      <div class="section-title">
+        <h2 id="cases-title"><svg class="section-icon" aria-hidden="true"><use href="#chat"/></svg>너라면 몇 대 몇?</h2>
+        <p>주제를 고르고 내 생각과 AI 판결을 비교해 보세요.</p>
+      </div>
+      <div class="episodes">
+        <button class="episode theme-1" aria-haspopup="dialog" data-case="0">
+          <span class="case-num">CASE 01</span>
+          <img src="media/case-1.webp" alt="" width="608" height="480">
+          <span class="case-name">단톡엔 답하면서<br>내 톡만 읽씹?</span>
+          <span class="go"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
+        </button>
+        <button class="episode theme-2" aria-haspopup="dialog" data-case="1">
+          <span class="case-num">CASE 02</span>
+          <img src="media/case-2.webp" alt="" width="608" height="480">
+          <span class="case-name">같이 찍은 사진,<br>친친은 괜찮아?</span>
+          <span class="go"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
+        </button>
+        <button class="episode theme-3" aria-haspopup="dialog" data-case="2">
+          <span class="case-num">CASE 03</span>
+          <img src="media/case-3.webp" alt="" width="608" height="480">
+          <span class="case-name">들어가라며.<br>왜 내 탓이야?</span>
+          <span class="go"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
+        </button>
+        <button class="episode theme-4" aria-haspopup="dialog" data-case="3">
+          <span class="case-num">CASE 04</span>
+          <img src="media/case-4.webp" alt="" width="608" height="480">
+          <span class="case-name">탕수육 소스,<br>부어? 찍어?</span>
+          <span class="go"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
+        </button>
+      </div>
+      <noscript>공방 미리보기와 영상 재생에는 자바스크립트가 필요합니다. <a href="media/intro.mp4">소개 영상 직접 열기</a></noscript>
+    </section>
+    <section id="how" class="how" aria-labelledby="how-title">
+      <div class="section wrap how-grid">
+        <div class="how-copy">
+          <h2 id="how-title">한 판, 이렇게 해요.</h2>
+          <p class="guide-hint">단계를 눌러 실제 게임 화면을 확인해 보세요.</p>
+          <div class="steps" role="group" aria-label="게임 단계별 시연 화면">
+            <button aria-pressed="true" aria-controls="demo" data-step="0">
+              <span class="num">01</span><span><strong>주제를 정하고 친구 초대</strong>
+              <span class="detail">친구끼리만 하려면 ‘공개 방으로 열기’를 꺼 주세요. 방을 만든 뒤 초대 링크나 8자리 방 코드를 보내면 돼요.</span></span>
+            </button>
+            <button aria-pressed="false" aria-controls="demo" data-step="1">
+              <span class="num">02</span><span><strong>둘 다 첫마디를 보내면 시작!</strong>
+              <span class="detail">기본 3분 동안 채팅으로 주고받으세요. 한마디씩 보낼 때마다 저울 접시에 문장이 쌓여요.</span></span>
+            </button>
+            <button aria-pressed="false" aria-controls="demo" data-step="2">
+              <span class="num">03</span><span><strong>AI 판결과 이유 확인</strong>
+              <span class="detail">약 15초간 검토한 뒤 판결 비율과 이유를 보여줘요. 승부를 가른 한마디가 있다면 원문도 읽어 보세요.</span></span>
+            </button>
+          </div>
+        </div>
+        <figure id="demo" aria-live="polite">
+          <svg viewBox="0 0 64 78" class="pop pop-1" aria-hidden="true"><use href="#spark"/></svg>
+          <svg viewBox="0 0 64 78" class="pop pop-3" aria-hidden="true"><use href="#spark"/></svg>
+          <div class="screenshot">
+            <img src="media/step-1.webp" alt="방 만들기에서 공방 주제, 공개 여부, 시간, 판사를 선택하는 화면" width="648" height="1152" loading="lazy">
+            <img src="media/step-2.webp" alt="첫 의견을 보낸 두 사람의 문장이 저울에 하나씩 쌓인 공방 화면" width="648" height="1152" loading="lazy" hidden>
+            <img src="media/step-3.webp" alt="읽씹 공방의 42대 58 판결과 승부를 가른 B의 한마디" width="648" height="1152" loading="lazy" hidden>
+          </div>
+          <figcaption>시연 예시</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section id="judges" class="section wrap" aria-labelledby="judge-title">
+      <div class="section-title">
+        <h2 id="judge-title"><img class="section-icon" src="media/mark.svg" alt="" width="50" height="46">오늘의 판사는?</h2>
+        <p>셋 중 한 명을 골라 보세요. 채점 기준은 같고 말투가 달라요.</p>
+      </div>
+      <div class="roster">
+        <div class="profiles" role="group" aria-label="판사 말투 미리보기">
+          <button data-judge="0" aria-pressed="true" aria-controls="line" class="judge">
+            <img src="media/justice.webp" width="980" height="1470" loading="lazy" alt=""><span>기본 판사</span>
+          </button>
+          <button data-judge="1" aria-pressed="false" aria-controls="line" class="judge">
+            <img src="media/gamer.webp" width="720" height="960" loading="lazy" alt=""><span>방구석 게이머 판사</span>
+          </button>
+          <button data-judge="2" aria-pressed="false" aria-controls="line" class="judge">
+            <img src="media/detective.webp" width="720" height="1080" loading="lazy" alt=""><span>탐정 판사</span>
+          </button>
+        </div>
+        <div id="line" class="quote" aria-live="polite" aria-atomic="true">
+          <span class="speaker">기본 판사</span>
+          <p>“제출된 자료를 바탕으로 판단한 내용을 알려드려요.”</p>
+        </div>
+      </div>
+    </section>
+    <section id="faq" class="wrap section faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">자주 묻는 질문</h2>
+      <div class="questions">
+        <details>
+          <summary>로그인 없이도 할 수 있나요?</summary>
+          <p>여기서 예시 공방을 체험하거나 게임 로비의 공개 방을 구경하는 건 로그인 없이 가능해요. 방을 만들거나 공방에 참여할 때는 각자 Google 계정으로 로그인해 주세요.</p>
+        </details>
+        <details>
+          <summary>하루에 몇 번 할 수 있나요?</summary>
+          <p>매일 한국 시간 자정에 계정마다 무료 참여권 1회가 생겨요. 둘의 첫 의견이 모여 공방이 시작될 때 각자 한 장씩 써요. 쿠폰으로 받은 추가권도 쓸 수 있어요.</p>
+        </details>
+        <details>
+          <summary>3분보다 길게 얘기해도 되나요?</summary>
+          <p>방장이 방을 만들 때 1분부터 5분까지 정할 수 있어요. 따로 바꾸지 않으면 3분이에요.</p>
+        </details>
+        <details>
+          <summary>둘이 나눈 얘기가 공개되나요?</summary>
+          <p>공개 방은 대기 목록에 주제가 보여요. 판결은 두 사람 모두 공개에 동의해야 올라가요. 친구끼리만 하려면 ‘공개 방으로 열기’를 해제하고 초대하세요. 주제와 채팅에는 실명이나 연락처를 적지 마세요.</p>
+        </details>
+        <details>
+          <summary>판결 비율은 무슨 뜻이에요?</summary>
+          <p>둘이 보낸 주장과 근거 중 어느 쪽이 더 설득력 있었는지 보여줘요. 비슷하면 50 대 50도 나와요. 친구끼리 즐기는 게임이라 실제 사실이나 법적 책임을 판단해 주지는 않아요.</p>
+        </details>
+      </div>
+    </section>
+    <section class="last" aria-labelledby="last-title">
+      <div class="wrap">
+        <h2 id="last-title">지금 떠오른 그 친구랑<em>한 판 어때?</em></h2>
+        <a class="action" href="https://judgefight.keyda.site/">게임하러 가기<svg class="ico up" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap foot">
+      <a class="wordmark" href="#top" aria-label="Judgefight 맨 위로"><img width="42" height="39" src="media/mark.svg" alt="">Judgefight</a>
+      <a href="https://judgefight.keyda.site/privacy.html">개인정보 처리방침</a>
+      <a href="fonts/licenses.html">글꼴 라이선스</a>
+      <a href="#top">맨 위로 <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+  </footer>
+  <dialog id="film" aria-label="Judgefight 32초 소개 영상">
+    <div class="cinema">
+      <div class="film-top"><span>Judgefight <b>소개 영상</b></span>
+        <button class="x" aria-label="소개 영상 닫기" autofocus><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button>
+      </div>
+      <video controls playsinline preload="none" aria-label="친구 초대부터 읽씹 판결까지 32초 시연"></video>
+      <p class="video-error" hidden>동영상을 재생할 수 없어요. <a href="media/intro.mp4">영상 파일 열기</a></p>
+    </div>
+  </dialog>
+  <dialog id="match" aria-labelledby="topic">
+    <div class="table">
+      <div class="brief">
+        <button class="x" aria-label="공방 닫기" autofocus><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button>
+        <small><span id="case-no"></span> · 시연 예시</small>
+        <h2 id="topic"></h2>
+      </div>
+      <div class="round">
+        <div id="conversation">
+          <p id="context" hidden></p>
+          <div id="chats"></div>
+          <div class="ask">누구 말이 더 설득력 있어요?</div>
+          <div class="vote" role="group" aria-label="내 판단을 고르고 AI 판결 확인하기">
+            <button data-choice="A">A 쪽</button><button data-choice="tie">동점</button><button data-choice="B">B 쪽</button>
+          </div>
+          <small>고르면 이 공방의 AI 판결이 나와요.</small>
+        </div>
+        <div id="result" hidden>
+          <div id="my-pick"></div>
+          <h3 id="verdict" tabindex="-1">AI 판결</h3>
+          <div class="score"><b>A</b><span class="score-a"></span><i>대</i><span class="score-b"></span><b>B</b></div>
+          <div class="gauge" aria-hidden="true"><span></span></div>
+          <p class="why"></p>
+          <blockquote id="decisive"><b>승부를 가른 한마디</b><span></span></blockquote>
+          <div class="after">
+            <button id="again">대화 다시 보기</button>
+            <button id="next">다음 공방<svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></button>
+          </div>
+          <a href="https://judgefight.keyda.site/" class="result-entry">친구랑 직접 한 판 <svg class="ico up" aria-hidden="true"><use href="#arrow"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
