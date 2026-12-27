@@ -53,4 +53,4 @@ npm run test:browser:public
 2. 웹에 AI_JUDGE_MEMBERSHIP=1과 AI_JUDGE_PUBLIC_ORIGIN을 설정한다. 같은 HTTPS 주소 뒤에 /api/v2/auth/callback을 붙여 Google 웹 클라이언트의 리디렉션 URI로 등록한다. 클라이언트 ID와 비밀값은 웹의 비밀 설정에만 둔다.
 3. 실제 로그인 후 계정 식별자를 확인해 AI_JUDGE_ADMIN_GOOGLE_SUBS에 등록한다. /admin에서 쿠폰 발급과 등록, 권한 분리를 확인한다. 신고 관리는 별도 운영자 인증을 유지한다.
 4. 프록시 설정 생성에 --membership을 적용한다. 실제 HTTPS 로그인, 취소 후 복귀, 재접속과 접근 제어를 확인한다. OpenAI 키는 워커에만 두고 실제 판결을 검증한다.
-5. 탈퇴·재가입 때의 당일 참여권과 기록 보존 기준을 확정한다. 전환 전 DB 복구와 이전 버전 복귀 절차를 검증한다.
+5. [회원 운영 문서](membership-development.md)의 023과 보관 권한을 적용하고 탈퇴·재가입 및 당일 참여권 시험을 실행한다. 복구 시 탈퇴한 회원 정보를 복원하지 않도록 대조한다.

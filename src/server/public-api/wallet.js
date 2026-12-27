@@ -40,7 +40,8 @@ async function coupon(ctx, redeem) {
   const usage = await one(client, `SELECT count(*)::integer AS used,
     bool_or(account_id=$2) AS claimed, bool_or(code_hash=$3) AS spent
     FROM ticket_entry WHERE kind='coupon' AND campaign_id=$1`, [campaign.id, account.id, hash])
-  requireValue(!usage.claimed, 'COUPON_USED')
+  requireValue(!usage.claimed && !(await one(client,
+    'SELECT benefit_used($1,$2,$3) AS claimed', [account.id, campaign.id, now])).claimed, 'COUPON_USED')
   requireValue(usage.used < campaign.capacity && !(campaign.kind === 'individual' && usage.spent), 'COUPON_EXHAUSTED')
   const body = { name: campaign.name, tickets: campaign.tickets, expires_at: campaign.expires_at }
   if (redeem) {
@@ -107,7 +108,7 @@ async function dashboard({ client, params }) {
     ORDER BY c.created_at DESC,c.id DESC LIMIT 26`, [cursor || null])
   const { rows: audit } = await client.query(`
     SELECT a.action,a.at,a.name,a.reason,a.amount,a.before_value,a.after_value,a.subject_id,
-      m.nickname AS actor FROM member_audit a JOIN member_account m ON m.id=a.actor_id
+      coalesce(m.nickname,'탈퇴 회원') AS actor FROM member_audit a LEFT JOIN member_account m ON m.id=a.actor_id
     ORDER BY a.at DESC,a.id DESC LIMIT 100`)
   return reply(200, { campaigns: campaigns.slice(0,25), next: campaigns.length > 25 ? campaigns[24].id : null, audit })
 }

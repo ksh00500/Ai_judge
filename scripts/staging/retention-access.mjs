@@ -1,5 +1,6 @@
 export function grantRetentionAccess(client) {
   return client.query(`
+    GRANT EXECUTE ON FUNCTION purge_member_records() TO ajstage_retention;
     GRANT SELECT (id, phase, created_at, deadline_at, private_purged_at), DELETE ON debate_case TO ajstage_retention;
     GRANT UPDATE (private_purged_at, create_title, owner_id, create_id, last_seq, last_event, provisional)
       ON debate_case TO ajstage_retention;

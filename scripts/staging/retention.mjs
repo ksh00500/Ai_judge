@@ -11,6 +11,7 @@ export async function runRetentionSchedule({ db, signal, log, interval = 300_000
       if (await recoveryReady(db)) {
         const privateCases = await purgeDuePrivateCases(db)
         const publishedCases = await archiveDuePublishedCases(db)
+        await db.query('SELECT purge_member_records()')
         log({ event: 'retention_completed', private_cases_deleted: privateCases, published_cases_redacted: publishedCases })
       } else {
         log({ event: 'retention_recovery_pending' })

@@ -49,6 +49,9 @@ test('staging web and worker roles can reserve, debit, settle and refund without
       assert.equal((await client.query("SELECT has_table_privilege('debate_case','DELETE') AS allowed")).rows[0].allowed,false)
       await client.query('SELECT leave_waiting_seat($1,$2)', [id,members[0]])
       assert.equal((await client.query('SELECT id FROM debate_case WHERE id=$1',[id])).rowCount,0)
+      await client.query('SELECT withdraw_member($1,$2)', [members[0],new Date(now)])
+      assert.equal((await client.query('SELECT id FROM member_account WHERE id=$1',[members[0]])).rowCount,0)
+      assert.equal((await client.query("SELECT has_table_privilege('member_account','DELETE') AS allowed")).rows[0].allowed,false)
       throw rollback
     }), e => e === rollback)
   })

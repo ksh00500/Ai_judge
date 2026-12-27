@@ -2,6 +2,8 @@ import { action, api, dialog, el, errorNote, field, link } from '../preparation/
 import { showLobby } from './lobby.js'
 
 const pendingKey = 'judgefight:login'
+const closedKey = 'judgefight:withdrawn'
+const privacyLink = () => link('개인정보 처리방침', '/privacy.html', 'member-privacy')
 const historyNames = { free: '무료 참여', extra: '추가 참여', coupon: '쿠폰 지급', adjust: '관리자 정정', refund: '참여권 복구' }
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit',
   minute: '2-digit', timeZone: 'Asia/Seoul', hourCycle: 'h23' })
@@ -43,6 +45,7 @@ export async function mountMember(header, banner) {
   brand.setAttribute('aria-label', 'Judgefight 홈')
   brand.querySelector('span').replaceChildren('JUDGE', el('strong', '', 'FIGHT'))
   document.querySelector('.site-footer span').textContent = 'Judgefight'
+  document.querySelector('.site-footer').append(privacyLink())
   const nav = header.querySelector('nav')
   const profile = el('div', 'member-profile')
   nav.after(profile)
@@ -110,6 +113,53 @@ export async function mountMember(header, banner) {
     state.onChange?.()
   }
 
+  function withdrawal(account) {
+    const section = el('details', 'member-withdraw')
+    section.append(el('summary', '', '회원 탈퇴'))
+    if (account.admin) {
+      section.append(el('p', '', '운영자는 다른 계정에 관리 권한을 넘기고 본인 권한을 해제한 뒤 탈퇴할 수 있어요.'), privacyLink())
+      return section
+    }
+    const confirmation = field('확인을 위해 ‘탈퇴’를 입력해 주세요.', { required: true })
+    const warning = errorNote()
+    const submit = action('탈퇴 확정', async () => {
+      if (submit.disabled || confirmation.input.value !== '탈퇴') return
+      submit.disabled = confirmation.input.readOnly = true
+      warning.textContent = ''
+      try {
+        await api('/account/withdraw', 'POST', { confirm: confirmation.input.value, expected_account_id: account.id })
+        refreshVersion++
+        state.account = null
+        state.pending = {}
+        try {
+          sessionStorage.removeItem(pendingKey)
+          for (const key of Object.keys(sessionStorage)) {
+            if (key.startsWith('ai-judge:')) sessionStorage.removeItem(key)
+          }
+          sessionStorage.setItem(closedKey, '1')
+        } catch {}
+        location.replace('/')
+      } catch (failure) {
+        warning.textContent = ({
+          ACCOUNT_BUSY: '대기 중인 방에서 나가거나 공방과 판결이 끝난 뒤 다시 시도해 주세요.',
+          STATE_CONFLICT: '로그인한 계정이 바뀌었어요. 새로고침하고 계정을 확인해 주세요.',
+          ACTION_FORBIDDEN: '관리 권한을 다른 계정에 넘기고 본인 권한을 해제한 뒤 탈퇴해 주세요.'
+        })[failure.code] || failure.message
+        confirmation.input.readOnly = false
+        confirmation.input.value = ''
+        confirmation.input.focus()
+      }
+    })
+    submit.classList.add('member-delete')
+    submit.disabled = true
+    confirmation.input.addEventListener('input', () => { submit.disabled = confirmation.input.value !== '탈퇴' })
+    section.append(el('p', '', account.nickname + ' 계정과 참여권 내역이 삭제되고 모든 기기에서 로그아웃돼요. 남은 참여권은 복구할 수 없어요.'),
+      el('p', '', '같은 Google 계정으로 바로 다시 가입할 수 있어요. 이미 쓴 무료 참여권은 한국 시간 자정에 갱신되고, 받은 쿠폰은 다시 등록할 수 없어요.'),
+      el('p', '', '공방 기록은 보관 기간에 따라 따로 정리돼요. 공개한 판결을 내리려면 탈퇴 전에 공개를 철회해 주세요.'),
+      privacyLink(), confirmation.label, warning, submit)
+    return section
+  }
+
   function showAccount() {
     const body = el('div')
     const nickname = field('닉네임', { value: state.account.nickname, max: 16, required: true })
@@ -136,7 +186,7 @@ export async function mountMember(header, banner) {
     openLedger = el('div')
     openLedger.append(ledger(state.account))
     body.append(nickname.label, el('p', '', '글자, 숫자, 공백, 밑줄, 하이픈을 16자까지 쓸 수 있어요.'),
-      save, saved, error, openLedger, signout)
+      save, saved, error, openLedger, signout, withdrawal(state.account))
     dialog('내 정보', body)
     body.closest('dialog').addEventListener('close', () => { openLedger = null }, { once: true })
     void refresh().catch(() => { error.textContent = '최근 이용 내역을 가져오지 못했어요. 잠시 뒤 다시 열어 주세요.' })
@@ -192,6 +242,14 @@ export async function mountMember(header, banner) {
   }
 
   await refresh()
+  try {
+    if (!state.account && sessionStorage.getItem(closedKey) === '1') {
+      const notice = el('p', 'member-farewell', '회원 탈퇴가 완료됐어요. 모든 기기에서 로그아웃됐습니다.')
+      notice.setAttribute('role', 'status')
+      banner.before(notice)
+    }
+    sessionStorage.removeItem(closedKey)
+  } catch {}
   // Use the server's balance at the KST day boundary and after returning from another tab.
   const recheck = () => {
     if (!document.hidden) void refresh().catch(() => {})

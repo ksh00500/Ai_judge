@@ -117,6 +117,31 @@ export async function accountRoute(ctx) {
   const now = await ctx.now()
   if (method === 'GET' && path === '/auth/google') return beginLogin(ctx, now)
   if (method === 'GET' && path === '/auth/callback') return finishLogin(ctx, now)
+  if (method === 'POST' && path === '/account/withdraw') {
+    const account = await currentAccount(client, request, now, membership)
+    requireValue(account, 'LOGIN_REQUIRED')
+    requireValue(!account.admin, 'ACTION_FORBIDDEN')
+    fields(input, ['confirm', 'expected_account_id'])
+    requireValue(input.confirm === '탈퇴')
+    requireValue(account.id === input.expected_account_id, 'STATE_CONFLICT')
+    requireValue(await one(client, 'SELECT id FROM member_account WHERE id=$1 FOR UPDATE', [account.id]), 'LOGIN_REQUIRED')
+    const instant = await ctx.now()
+    const current = await currentAccount(client, request, instant, membership)
+    requireValue(current?.id === account.id, 'LOGIN_REQUIRED')
+    const busy = await one(client, `SELECT 1 FROM participant p JOIN debate_case c ON c.id=p.case_id
+      WHERE p.session_id=$1 AND (c.phase='live' OR
+        (c.phase='preparing' AND c.created_at>$2::timestamptz-interval '24 hours') OR
+        EXISTS (SELECT 1 FROM evaluation_job j WHERE j.case_id=c.id AND j.status IN ('queued','running')))
+      LIMIT 1`, [account.id, new Date(instant)])
+    requireValue(!busy, 'ACCOUNT_BUSY')
+    // Publication writers lock the room before reading the session and counting consents.
+    await client.query(`SELECT c.id FROM debate_case c JOIN participant p ON p.case_id=c.id
+      WHERE p.session_id=$1 ORDER BY c.id FOR UPDATE OF c`, [account.id])
+    await client.query('SELECT withdraw_member($1,$2)', [account.id, new Date(instant)])
+    const verifier = cookieToken(request, loginCookie)
+    if (verifier) await client.query('DELETE FROM member_login_attempt WHERE verifier_hash=$1', [digestToken(verifier)])
+    return reply(204, undefined, { 'Set-Cookie': [sessionCookie(participantCookie, '', 0), clearLogin()] })
+  }
   if (method === 'POST' && path === '/auth/logout') {
     fields(input, [])
     await client.query('DELETE FROM member_session WHERE id=$1', [cookieToken(request, participantCookie)])

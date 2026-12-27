@@ -94,6 +94,7 @@ async function provision() {
       GRANT SELECT, INSERT, UPDATE (code_hash) ON member_room_code TO ajstage_web;
       GRANT SELECT, UPDATE (paused) ON room_settings TO ajstage_web;
       GRANT EXECUTE ON FUNCTION leave_waiting_seat(uuid,text), ticket_balance(text,timestamptz) TO ajstage_web;
+      GRANT EXECUTE ON FUNCTION benefit_used(text,text,timestamptz), withdraw_member(text,timestamptz) TO ajstage_web;
       GRANT SELECT, INSERT (project), UPDATE (project) ON ai_project_budget TO ajstage_web;
       GRANT SELECT (id,project,case_id,reserved,actual,reserved_at,status) ON ai_call_ledger TO ajstage_web;
       GRANT SELECT (call_id,charge_date) ON ai_cost_reconciliation TO ajstage_web;

@@ -5,6 +5,26 @@
 [data-membership=on] .app-notice{padding:6px 16px;font-size:13px}
 .member-profile,.lobby-actions,.ticket-balance,.board-title,.lobby-filters,.admin-row{display:flex;align-items:center;gap:10px}
 .member-admin-link{font-weight:700;color:var(--gold);white-space:nowrap}
+[data-membership=on] .site-footer{flex-wrap:wrap;align-items:center;padding:16px}
+.site-footer .member-privacy{color:var(--gold)}
+.member-farewell{text-align:center;background:#1c3d32;color:#b4f0d4;padding:12px 18px}
+.member-withdraw{border-top:1px solid #958664;margin:12px 0;word-break:keep-all;overflow-wrap:anywhere}
+.member-withdraw summary{cursor:pointer;padding:14px 0;font-weight:800;color:#792c20}
+.member-withdraw p{font-size:15px;margin-bottom:10px}
+.member-withdraw .field{margin:16px 0 8px}
+.record-dialog .member-delete{background:#872e20;color:#fff4da;border-color:#672317}
+.record-dialog .member-delete:hover:enabled{background:#63251c;color:white}
+.record-dialog .member-delete:disabled{background:#c9bea5;color:#524b3e;border-color:#968663;opacity:1}
+.privacy-page{word-break:keep-all;overflow-wrap:anywhere;background:linear-gradient(#17302b,transparent 390px),var(--deep)}
+.privacy-page .header-inner,.privacy-page main{width:min(760px,calc(100% - 36px));margin-inline:auto}
+.privacy-page .header-inner{flex-wrap:wrap;padding-block:16px}
+.privacy-page main{padding:clamp(36px,6vw,72px) 0}
+.privacy-page h1{font-size:clamp(30px,6vw,48px);letter-spacing:-.06em}
+.privacy-page main>p:not(.lobby-kicker){color:var(--muted)}
+.privacy-page section{padding:26px 0 12px;border-top:1px solid var(--rule)}
+.privacy-page h2{color:var(--gold);margin-bottom:12px}
+.privacy-page section p{color:#e1e8da;line-height:1.8}
+.privacy-page strong{color:var(--a)}
 .member-profile .member-name{max-width:14em;white-space:nowrap;overflow:hidden;display:block;text-overflow:ellipsis}
 .in-lobby{background:repeating-linear-gradient(120deg,#f7dfb303 0 1px,transparent 1px 7px),var(--deep)}
 .in-lobby .header-inner,.in-lobby .layout,.admin-page{max-width:1260px}

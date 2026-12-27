@@ -7,6 +7,7 @@ import { roomCostCeiling } from '../evaluation/openai.js'
 
 export const memberRoutes = new Map([
   ['GET /account', accountSummary], ['PATCH /account', accountRoute],
+  ['POST /account/withdraw', accountRoute],
   ['GET /auth/google', accountRoute], ['GET /auth/callback', accountRoute], ['POST /auth/logout', accountRoute],
   ['POST /coupons/preview', walletRoute], ['POST /coupons/redeem', walletRoute],
   ['GET /admin/summary', adminSummary], ['POST /admin/settings', setMaintenance],
