@@ -22,6 +22,58 @@ async function ensureLayout(page,width) {
   await page.setViewportSize({width,height:900})
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'horizontal overflow at ' + width)
 }
+
+// Exercise the presentation threshold without changing the scoring fixture or sending model requests.
+async function decisiveExamples(page, origin) {
+  await page.goto(origin)
+  await page.getByRole('button',{name:'피자 마지막 조각'}).waitFor()
+  await page.evaluate(async () => {
+    const {showPublicVerdict} = await import('/verdict/public-verdict.js')
+    const root = document.createElement('main')
+    root.className = 'layout'
+    document.body.replaceChildren(root)
+    const room = {title:'마지막 한 조각은 누구에게?', case_id:'example'}
+    const text = '처음 양보한 사람이 두 조각을 먼저 먹었다면요? ' + '같은 양으로 나눠 먹기로 했잖아요. '.repeat(12) + '<em>원문</em>'
+    const decisive = {side:'B', ref_id:'m-2', criterion:'rebuttal', reason:'처음 두 조각을 먹은 사실로 양보했다는 주장을 반박했어요.'}
+    const citation = {kind:'message', ref_id:'m-2', seq:2, submitted_by:'B', text}
+    window.exampleVerdict = async (changes, ref, rows=[], animate=true) => {
+      const verdict = {ratio:{a:30,b:70}, presentation:{judge_style:'standard', verdict_text:'나눈 총량이 중요해요.'},
+        issues:[], decisive, ...changes}
+      showPublicVerdict(root, room, verdict, {animate, records:()=>rows, source:async()=>{
+        if (ref === null) throw new Error('missing citation')
+        return {...citation,...ref}
+      }})
+      await Promise.resolve()
+      return Boolean(root.querySelector('.decisive-card'))
+    }
+  })
+  assert.ok(await page.evaluate(()=>window.exampleVerdict()))
+  await page.locator('.score .tag-b .winner-stamp').waitFor()
+  assert.equal(await page.locator('.decisive-quote em').count(),0)
+  const open=page.getByRole('button',{name:'원문 보기',exact:true})
+  await open.click()
+  assert.match(await page.getByRole('dialog').textContent(),/<em>원문<\/em>/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({state:'detached'})
+  assert.ok(await open.evaluate(node=>document.activeElement===node))
+  await shot(page,'verdict-strong-example')
+  await ensureLayout(page,320)
+  await shot(page,'verdict-strong-mobile-example')
+  assert.ok(await page.evaluate(()=>window.exampleVerdict({}, {}, [], false)))
+  assert.equal(await page.locator('.result-enter,.decisive-enter,.impact-cue').count(),0)
+  for (const changes of [{fallback:true},{outcome:'held'},{ratio:{a:50,b:50}},{ratio:{a:55,b:45}},{decisive:null}]) {
+    assert.equal(await page.evaluate(v=>window.exampleVerdict(v),changes),false)
+  }
+  for (const ref of [null,{kind:'other'},{ref_id:'m-3'},{seq:1},{submitted_by:'A'},{text:' '}]) {
+    assert.equal(await page.evaluate(v=>window.exampleVerdict({},v),ref),false)
+  }
+  assert.equal(await page.evaluate(()=>window.exampleVerdict({}, {}, [{seq:2,author_side:'A',text:'오류'}])),false)
+  assert.equal(await page.evaluate(()=>window.exampleVerdict({}, {}, [
+    {seq:2,author_side:'B',text:'중복'}, {seq:2,author_side:'B',text:'다른 내용'}
+  ])),false)
+  assert.deepEqual(await page.locator('.score strong').allTextContents(),['30','70'])
+}
+
 async function flow() {
   const f = await publicFixture({ provider: () => (snapshot, { mode }) => {
     const result = friendlyFixture(snapshot)
@@ -119,6 +171,20 @@ async function flow() {
     await shot(a,'review-desktop')
     f.setTime(deadline+15000)
     await a.getByRole('heading',{name:'판결 이유'}).waitFor()
+    for (const p of [a,b]) {
+      await p.getByRole('heading',{name:'승부를 가른 한마디'}).waitFor()
+      assert.equal(await p.locator('.decisive-card.tag-a .decisive-quote').textContent(),'아까 한 조각 먼저 양보했어요.')
+      assert.equal(await p.locator('.decisive-ticket span').textContent(),'접수 1번')
+      assert.deepEqual(await p.locator('.score strong').allTextContents(),['68','32'])
+      assert.equal(await p.locator('.winner-stamp').count(),0)
+    }
+    assert.equal(await b.locator('.decisive-enter,.result-enter,.impact-cue').count(),0)
+    await ensureLayout(b,320)
+    await ensureLayout(b,390)
+    await shot(b,'verdict-mobile')
+    await a.reload()
+    await a.locator('.decisive-card').waitFor()
+    assert.equal(await a.locator('.decisive-enter,.result-enter,.impact-cue').count(),0)
     const citation=a.getByRole('button',{name:'근거 m-1 보기'})
     await citation.click()
     await a.getByRole('dialog').getByText('아까 한 조각 먼저 양보했어요.').waitFor()
@@ -150,6 +216,7 @@ async function flow() {
     assert.equal(await holder.getByText('공개본 수정',{exact:true}).count(), 0)
     await visitor.goto(f.origin+address)
     await visitor.getByText('남은 조각을 두고 서로의 이유를 비교했어요.').waitFor()
+    assert.equal(await visitor.locator('.decisive-card').count(),0)
     await shot(visitor,'published-desktop')
     await visitor.getByText('이 공개 판결 신고하기').click()
     await visitor.getByRole('button',{name:'신고 접수'}).click()
@@ -166,6 +233,7 @@ async function flow() {
     await b.getByText('공개를 종료했어요.').waitFor()
     await visitor.reload()
     await visitor.getByRole('heading',{name:'공개가 종료된 판결이에요'}).waitFor()
+    await decisiveExamples(watch(await outsider.newPage()), f.origin)
     console.log('TC-044, TC-050, TC-056–063: verified v2 browser journey, layouts, citation focus, reports and saved withdrawal code')
   } finally {
     await Promise.all([desktop.close(),portable.close(),outsider.close(),receiptHolder.close()])

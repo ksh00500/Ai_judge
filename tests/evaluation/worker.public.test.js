@@ -62,7 +62,10 @@ test('TC-046, TC-050–052: provisional, fixed snapshot, retry ceiling, and rati
     const a=(await second.a.send(second.base+'/verdict')).data.verdict
     const b=(await second.b.send(second.base+'/verdict')).data.verdict
     assert.deepEqual(a,b)
-    assert.deepEqual(a.ratio,{a:60,b:40})
+    assert.deepEqual(a.ratio,{a:68,b:32})
+    assert.equal(a.decisive.side,'A')
+    assert.equal(a.decisive.ref_id,'m-1')
+    assert.equal(a.decisive.criterion,'support')
     assert.equal(a.additional_information.length,1)
     assert.equal((await second.b.send(second.base+'/verdict/sources/m-1')).data.text,'내가 먼저 양보했어요.')
     assert.equal((await second.b.send(second.base+'/verdict/sources/m-999')).status,404)

@@ -21,7 +21,8 @@ export async function caseVerdict(ctx) {
   const payload = verdictPayload(job, room, now)
   if (ref) {
     requireValue(payload.verdict, 'NOT_FOUND')
-    const cited = payload.verdict.issues.some(issue => issue.ref_ids.includes(ref))
+    const cited = payload.verdict.decisive?.ref_id === ref ||
+      payload.verdict.issues.some(issue => issue.ref_ids.includes(ref))
     requireValue(cited, 'NOT_FOUND')
     const snapshot = await one(client, 'SELECT data FROM close_snapshot WHERE id=$1', [job.close_id])
     const source = snapshot.data.evidence.find(item => item.ref_id === ref)

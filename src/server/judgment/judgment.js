@@ -58,14 +58,49 @@ export function ratioFromWeights(a, b) {
   return { a: rounded, b: 100 - rounded }
 }
 
+// Each rubric level shifts the lead by 10, 6 or 4 points. A clear topic alone
+// cannot turn an unsupported preference into a landslide.
+function battleRatio(difference, leader) {
+  const cap = leader[0].value < 2 && leader[2].value < 2 ? 5 : 40
+  const a = 50 + Math.sign(difference) * Math.min(cap, Math.abs(difference) / 5)
+  return { a, b: 100 - a }
+}
+
+function decisiveMessage(scores, evidence, difference) {
+  if (!difference) return
+  const side = difference > 0 ? 'A' : 'B'
+  const winner = difference > 0 ? scores.a : scores.b
+  const other = difference > 0 ? scores.b : scores.a
+  const own = new Set(evidence.filter(item => item.kind === 'message' && item.submitted_by === side)
+    .map(item => item.ref_id))
+  let best = 0
+  let pick
+  // The first supporting message is the model's strongest citation for that
+  // criterion. Keep only a reference so sharing never copies the original text.
+  for (const [index, criterion] of [[0, 'support'], [2, 'rebuttal']]) {
+    const score = winner[index]
+    const lead = (score.value - other[index].value) * weights[index]
+    if (score.value < 2 || lead <= best) continue
+    const ref_id = score.ref_ids.find(ref => own.has(ref))
+    if (!ref_id) continue
+    best = lead
+    pick = { side, criterion, ref_id, reason: score.reason }
+  }
+  return pick
+}
+
 export function commonJudgment(id, raw, snapshot, { requireRatio = false } = {}) {
   const value = validateAnalysis(raw, snapshot)
-  const weightedRatio = ratioFromWeights(weight(value.scores.a), weight(value.scores.b))
-  let ratio = value.evidence_gaps.length ? null : weightedRatio
-  if (requireRatio) ratio = weightedRatio ?? { a: 50, b: 50 }
+  const a = weight(value.scores.a)
+  const b = weight(value.scores.b)
+  const ratio = requireRatio
+    ? battleRatio(a - b, a > b ? value.scores.a : value.scores.b)
+    : value.evidence_gaps.length ? null : ratioFromWeights(a, b)
+  const decisive = requireRatio && decisiveMessage(value.scores, snapshot.evidence, a - b)
   return {
     judgment_id: id, outcome: ratio ? 'decided' : 'held', ratio,
-    conclusion: requireRatio && !weightedRatio ? '제출된 자료로는 어느 쪽에도 우위를 줄 근거가 없어 동률로 판단했어요.' : value.summary,
+    ...(decisive && { decisive }),
+    conclusion: requireRatio && !a && !b ? '제출된 자료로는 어느 쪽에도 우위를 줄 근거가 없어 동률로 판단했어요.' : value.summary,
     common_statement_ref_id: snapshot.evidence.find(item => item.kind === 'common_statement')?.ref_id ?? null,
     issues: value.issues.map((issue, index) => ({ issue_id: index + 1, ...issue })),
     additional_information: value.evidence_gaps.length || ratio

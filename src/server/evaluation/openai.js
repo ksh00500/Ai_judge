@@ -33,6 +33,15 @@ ref_ids는 항목당 최대 4개이며 같은 ID를 반복하지 않는다. 양�
 쟁점 제목은 80자, 이유와 부족한 자료 항목은 120자, 요약은 200자 이내로 쓴다. evidence_gaps는 최대 3개다.
 summary에는 확보된 근거로 내린 비교 결과를 적는다. 자료에 근거한 우위 또는 동률 중 하나를 설명한다. 수치 비율, 판사 말투, 원문 전체, 개인정보를 출력하지 않는다.`
 
+const battleRubric = `근거는 단순한 취향이나 단언은 0~1, 구체적인 이유는 2, 자료와 맞아떨어지는 뚜렷한 이유는 3, 핵심 사실을 입증하는 결정적 근거는 4로 구분한다.
+연결은 주제 이탈 0, 주제 언급 1, 주장과 이유의 부분적 연결 2, 핵심 쟁점에 직접 답함 3, 그 이유가 결론을 좌우하는 과정까지 명확함 4로 평가한다.
+반박은 없으면 0, 단순 부인은 1, 일부 대응은 2, 핵심 근거에 직접 답하면 3, 반례나 예외로 핵심 전제를 무너뜨리면 짧은 한마디라도 4를 줄 수 있다.
+표현만 바꾼 반복은 가산하지 않는다. 두 쪽 모두 말이 적어도 근거의 차이를 점수에 반영한다. 구체적 근거에 답하지 못하면 반박 점수를 주지 않는다. 침묵 자체로 상대 점수를 올리거나 제출 순서로 승자를 정하지 않는다.
+근거가 대등하면 동률을 허용하고, 근거 차이가 명확하면 0~4의 전 범위를 활용한다. 요약은 근거 50, 연결 30, 반박 20의 가중합에 맞춰 무엇이 차이를 만들었는지 설명한다.`
+
+const finalCitations = `근거와 반박의 ref_ids는 해당 쪽이 직접 보낸 문장 중 그 점수를 가장 잘 설명하는 한마디를 맨 앞에 둔다. 같은 쪽 발언이 뒷받침하지 않으면 억지로 넣지 않는다.
+각 reason에는 그 발언이 어떤 사실을 뒷받침하거나 어느 전제를 바꿨는지 원문을 복사하지 않고 구체적으로 한 문장으로 설명한다.`
+
 function redact(text) {
   return text.replace(/https?:\/\/[^\s<>]+/gi, '[링크 제외]')
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[이메일 제외]')
@@ -224,6 +233,8 @@ export function createPublicOpenAiProvider({ apiKey, project, budget, transport 
     const model = models[mode]
     const body = requestInput(snapshot, mode, model)
     body.instructions = body.instructions.replace('가상 분쟁에 대한 참고 의견이다.', '친구끼리 가벼운 주제를 비교하는 놀이용 판단이다.')
+    body.instructions += '\n' + battleRubric
+    if (mode === 'final') body.instructions += '\n' + finalCitations
     signal.throwIfAborted()
     const countReservation = await budget.reserveInputCount(caseId, cost(model, 0, model.output), inputLimit, model.output)
     if (!countReservation) throw evaluationError('budget_limited')

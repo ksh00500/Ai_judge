@@ -72,6 +72,53 @@ export function showPublicReview(root, room, state, { now, records, retry }) {
   return { updateClock }
 }
 
+function winningSide({ ratio, fallback, outcome }) {
+  if (!ratio || fallback || outcome === 'held') return null
+  const { a, b } = ratio
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a + b !== 100 || a === b) return null
+  return a > b ? 'A' : 'B'
+}
+
+// Private participant view only. The model selects a reference, never the quoted text.
+async function showDecisive(stage, winner, pick, records, source, animate) {
+  if (!winner || pick?.side !== winner || !['support', 'rebuttal'].includes(pick.criterion) ||
+      typeof pick.reason !== 'string' || !pick.reason.trim() ||
+      typeof pick.ref_id !== 'string' || !/^m-[1-9]\d*$/.test(pick.ref_id)) return
+  const seq = Number(pick.ref_id.slice(2))
+  if (!Number.isSafeInteger(seq)) return
+  const rows = records().filter(row => row.seq === seq)
+  let text
+  if (rows.length) {
+    if (rows.length !== 1 || rows[0].author_side !== winner) return
+    text = rows[0].text
+  } else {
+    let cited
+    try { cited = await source(pick.ref_id) } catch { return }
+    if (!stage.isConnected || cited?.ref_id !== pick.ref_id || cited.kind !== 'message' ||
+        cited.seq !== seq || cited.submitted_by !== winner) return
+    text = cited.text
+  }
+  if (typeof text !== 'string' || !text.trim()) return
+  const card = el('section', 'decisive-card tag-' + winner.toLowerCase())
+  if (animate) card.classList.add('decisive-enter')
+  const ticket = el('div', 'decisive-ticket')
+  ticket.append(el('strong', '', winner), el('span', '', '접수 ' + seq + '번'))
+  const body = el('div', 'decisive-copy')
+  const top = el('div', 'decisive-title')
+  top.append(el('h2', '', '승부를 가른 한마디'),
+    el('span', '', pick.criterion === 'support' ? '핵심 근거' : '핵심 반박'))
+  const quote = el('blockquote', 'decisive-quote', text)
+  const detail = action('원문 보기', event => {
+    dialog(winner + ' 쪽 · 접수 ' + seq + '번', el('p', 'record-text', text), event.currentTarget)
+  }, true)
+  detail.classList.add('decisive-open')
+  const bottom = el('div', 'decisive-reason')
+  bottom.append(el('p', '', pick.reason), detail)
+  body.append(top, quote, bottom)
+  card.append(ticket, body)
+  stage.after(card)
+}
+
 export function showPublicVerdict(root, room, verdict, { source, records, animate }) {
   const held = verdict.outcome === 'held'
   root.replaceChildren()
@@ -79,14 +126,22 @@ export function showPublicVerdict(root, room, verdict, { source, records, animat
   heading(root, room.title, label, judgeNames[verdict.presentation.judge_style])
   const panel = el('section', 'panel verdict-panel')
   const error = errorNote()
+  const winner = winningSide(verdict)
+  const strong = winner && Math.max(verdict.ratio.a, verdict.ratio.b) >= 70
+  const play = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches
   if (verdict.ratio) {
     const stage = el('div', 'result-stage')
+    if (play) stage.classList.add('result-enter')
     const score = el('div', 'score')
     score.setAttribute('aria-label', '판결 비율 A ' + verdict.ratio.a + ' 대 B ' + verdict.ratio.b)
     for (const side of ['a', 'b']) {
       if (side === 'b') score.append(el('span', '', '대'))
       const value = el('div', 'tag-' + side, side.toUpperCase() + ' 쪽')
       value.append(el('strong', '', String(verdict.ratio[side])))
+      if (strong && side.toUpperCase() === winner) {
+        value.classList.add('score-dominant')
+        value.append(el('span', 'winner-stamp', '압승'))
+      }
       score.append(value)
     }
     const bar = el('div', 'ratio-bar')
@@ -96,8 +151,9 @@ export function showPublicVerdict(root, room, verdict, { source, records, animat
     bar.append(el('i'), el('i'))
     score.append(bar)
     stage.append(score)
-    if (animate) impact(stage, '판결 나왔다!')
+    if (play) impact(stage, strong ? winner + ' 쪽 압승!' : '판결 나왔다!', { kind: 'verdict', side: winner })
     panel.append(stage)
+    if (verdict.decisive) void showDecisive(stage, winner, verdict.decisive, records, source, play)
   }
   panel.append(el('h2', '', '판결 이유'),
     el('blockquote', '', verdict.presentation.verdict_text))

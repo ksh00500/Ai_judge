@@ -55,6 +55,15 @@ test('TC-047, TC-048, TC-053, TC-054: mock API, strict evidence, budget races an
     assert.deepEqual(calls.map(p=>p.model),['gpt-6-luna','gpt-6-luna','gpt-6.1-terra','gpt-6.1-terra'])
     assert.deepEqual(calls.map(p=>p.reasoning.effort),['none','none','low','low'])
     assert.deepEqual(calls.filter(p=>p.store===false).map(p=>p.max_output_tokens),[512,2000])
+    for (const [count, generation] of [[calls[0], calls[1]], [calls[2], calls[3]]]) {
+      assert.equal(count.instructions, generation.instructions)
+      assert.match(generation.instructions, /반복은 가산하지 않는다/)
+      assert.match(generation.instructions, /짧은 한마디라도 4/)
+      assert.match(generation.instructions, /근거 50, 연결 30, 반박 20/)
+      assert.match(generation.instructions, /대등하면 동률/)
+    }
+    assert.match(calls[3].instructions, /직접 보낸 문장.*맨 앞에/)
+    assert.match(calls[3].instructions, /원문을 복사하지 않고/)
     assert.ok(calls.every(p=>!JSON.stringify(p.input).includes('test@example.test') && !p.tools))
     bad=true
     await assert.rejects(provider(snapshot,{mode:'final',caseId:first.caseId,signal:AbortSignal.timeout(2000)}),
