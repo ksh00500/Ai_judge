@@ -77,7 +77,9 @@ test('the provider cannot send another input-count request once participant API 
     }
     calls.push('generate')
     return Response.json({ status: 'completed', usage: { input_tokens: 1000, output_tokens: 20 },
-      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(friendlyFixture(snapshot)) }] }] })
+      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({
+        ...friendlyFixture(snapshot), disputed_only: false
+      }) }] }] })
   } })
   const evaluate = caseId => provider(snapshot, { mode: 'final', caseId, signal: AbortSignal.timeout(5000) })
   await evaluate(first.caseId)

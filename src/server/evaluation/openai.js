@@ -21,6 +21,11 @@ const format = {
     issues: { type: 'array', items: object({ title: string, reason: string, ref_ids: refs }) },
     evidence_gaps: { type: 'array', items: string }, summary: string })
 }
+// Only the final battle needs a decision about what the available evidence can establish.
+const finalFormat = {
+  ...format, name: 'battle_verdict',
+  schema: object({ disputed_only: { type: 'boolean' }, ...format.schema.properties })
+}
 
 const legacyScale = '0은 근거 없음, 2는 일부 뒷받침, 4는 명확하고 일관된 뒷받침이다. 중간 점수는 이 기준 사이를 나타낸다.'
 
@@ -45,14 +50,18 @@ const battleScale = `근거 점수는 아래 한 가지 등급을 적용한다. 
 단위와 계산, 빠진 필수 조건, 자료와의 모순을 확인한다. 핵심 오류나 누락으로 결론이 무너지면 그 계산은 근거로 인정하지 않고, 남은 유효한 근거만 채점한다. 상대가 낸 근거를 자기 점수로 가져오지 않는다.
 연결은 근거의 신뢰도와 따로 채점한다. 주제 이탈은 0, 선택지만 언급하면 1, 관련된 한 요소의 방향만 설명하면 2, 제시한 전제에서 핵심 조건의 충족 여부까지 보여주면 3, 질문 전체를 해결해 결론이 도출되면 4다. 틀린 계산에만 의존한 연결은 최대 2점이다.
 선택지를 비교하는 질문에서 자기 선택지가 조건을 충족한다는 설명만 완결하면 연결은 3점이다. 두 선택지의 우열 또는 동등함까지 직접 입증해야 4점이다. 두 쪽에 대칭인 논리는 같은 점수를 준다.
-반박은 없으면 0, 단순 부인은 1, 일부 대응은 2, 핵심 근거에 직접 답하면 3, 반례나 예외로 핵심 전제를 무너뜨리면 짧은 한마디라도 4를 줄 수 있다. 틀린 계산만으로는 반박 점수를 주지 않는다.
+반박은 없으면 0, 단순 부인은 1, 다른 가능성이나 확인되지 않은 해명 제시는 2, 확인 가능한 근거로 상대 논리의 빈틈을 직접 짚으면 3, 반례나 예외로 핵심 전제를 무너뜨리면 짧은 한마디라도 4를 줄 수 있다. 틀린 계산만으로는 반박 점수를 주지 않는다.
+일상 갈등에서는 관찰한 행동, 본인이 느낀 감정, 상대의 속마음에 대한 추측을 구별한다. 서운함은 존중하되 악의나 단독 책임의 증거로 쓰지 않는다. 해명도 사실로 단정하지 않는다.
+진술만 엇갈려 핵심 사실·의도·원인을 확인할 수 없을 때는 다음 기준을 우선한다. 정황에서 의도나 책임을 추측하거나 확인되지 않은 경위를 설명한 경우 모두 근거 2, 연결 2다. 그 경위가 사실이라면 질문이 해결된다는 이유로 연결을 올리지 않는다. 단순한 기억 대 기억은 양쪽 모두 근거 1, 연결 1이다. 다른 경위로 상대 추측에 답하면 반박 2, 추측이나 결론만 반복하면 반박 0이다. 발언 순서는 무관하다.
 표현만 바꾼 반복은 가산하지 않는다. 두 쪽 모두 말이 적어도 근거의 차이를 점수에 반영한다. 구체적 근거에 답하지 못하면 반박 점수를 주지 않는다. 침묵 자체로 상대 점수를 올리거나 제출 순서로 승자를 정하지 않는다.
 근거가 대등하면 동률을 허용하고, 근거 차이가 명확하면 0~4의 전 범위를 활용한다. 요약은 근거 50, 연결 30, 반박 20의 가중합에 맞춰 무엇이 차이를 만들었는지 설명한다.`
 
 const legacyRubric = rubric('가상 분쟁에 대한 참고 의견이다.', legacyScale, '근거가 없으면')
 const battleRubric = rubric('친구끼리 가벼운 주제를 비교하는 놀이용 판단이다.', battleScale, '항목을 뒷받침할 발언이나 자료가 전혀 없으면')
 
-const finalCitations = `근거와 반박의 ref_ids는 해당 쪽이 직접 보낸 문장 중 그 점수를 가장 잘 설명하는 한마디를 맨 앞에 둔다. 같은 쪽 발언이 뒷받침하지 않으면 억지로 넣지 않는다.
+const finalCitations = `disputed_only는 결론이 확인되지 않은 사실·의도·원인에 달려 있고 그 부분에 관해 서로 다른 진술만 있을 때만 true다. 이때 요약은 진위나 잘못의 확정 대신 제출된 설명의 설득력을 비교하고 확인할 수 없는 핵심을 짚는다.
+단순 취향이나 가치 판단, 검산 가능한 추론, 양쪽이 인정한 약속과 행동만으로 답할 수 있는 경우는 false다. 부수적인 정보가 부족하거나 감정을 표현했다는 이유만으로 true로 하지 않는다. 공통 자료가 있어도 핵심 다툼과 무관하면 미확인 상태다.
+근거와 반박의 ref_ids는 해당 쪽이 직접 보낸 문장 중 그 점수를 가장 잘 설명하는 한마디를 맨 앞에 둔다. 같은 쪽 발언이 뒷받침하지 않으면 억지로 넣지 않는다.
 근거 4점에는 핵심 전제를 확인한 자료의 ref_id도 함께 넣는다. 계산이 결론을 바꿨다면 검산 결과나 빠진 조건을 짚는다.
 각 reason에는 그 발언이 어떤 사실을 뒷받침하거나 어느 전제를 바꿨는지 원문을 복사하지 않고 구체적으로 한 문장으로 설명한다.`
 
@@ -170,7 +179,7 @@ export function createOpenAiProvider({ apiKey, project, store, clock, transport 
 export const PUBLIC_OPENAI_PROFILE = 'openai-v2'
 
 export function validatePublicAnalysis(raw, snapshot, mode) {
-  const analysis = validateAnalysis(raw, snapshot)
+  const analysis = validateAnalysis(raw, snapshot, { allowDisputed: mode === 'final' })
   const length = value => Array.from(value.trim()).length
   const goodText = (value, max) => length(value) > 0 && length(value) <= max && redact(value) === value
   const shortRefs = ids => ids.length <= 4 && new Set(ids).size === ids.length
@@ -246,7 +255,10 @@ export function createPublicOpenAiProvider({ apiKey, project, budget, transport 
   return async (snapshot, { mode, caseId, signal }) => {
     const model = models[mode]
     const body = requestInput(snapshot, mode, model, battleRubric)
-    if (mode === 'final') body.instructions += '\n' + finalCitations
+    if (mode === 'final') {
+      body.instructions += '\n' + finalCitations
+      body.text.format = finalFormat
+    }
     signal.throwIfAborted()
     const countReservation = await budget.reserveInputCount(caseId, cost(model, 0, model.output), inputLimit, model.output)
     if (!countReservation) throw evaluationError('budget_limited')
@@ -289,7 +301,11 @@ export function createPublicOpenAiProvider({ apiKey, project, budget, transport 
     if (response?.output?.some(item => item.content?.some(content => content.type === 'refusal'))) {
       throw evaluationError('refusal')
     }
-    try { return validatePublicAnalysis(JSON.parse(outputText(response)), snapshot, mode) }
+    try {
+      const raw = JSON.parse(outputText(response))
+      if (mode === 'final' && typeof raw?.disputed_only !== 'boolean') throw evaluationError('invalid_analysis')
+      return validatePublicAnalysis(raw, snapshot, mode)
+    }
     catch { throw evaluationError('invalid_analysis') }
   }
 }

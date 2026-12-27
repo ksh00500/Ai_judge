@@ -71,6 +71,26 @@ test('TC-046, TC-050–052: provisional, fixed snapshot, retry ceiling, and rati
     assert.equal((await second.b.send(second.base+'/verdict/sources/m-999')).status,404)
   })
 
+test('a disputed final is capped for both players while keeping the source and disclosing the limit',
+  { skip: !testDatabase && 'requires isolated PostgreSQL', timeout: 20_000 }, async t => {
+    const f = await publicFixture({ provider: () => snapshot => ({
+      ...friendlyFixture(snapshot), disputed_only: true, evidence_gaps: ['당시 상황을 확인할 자료가 없어요.']
+    }) })
+    t.after(() => f.close())
+    const room = await f.room()
+    const start = await room.ready()
+    f.setTime(start + 75_000)
+    await f.worker.tick({ wait: true })
+    for (const player of [room.a, room.b]) {
+      const { verdict } = (await player.send(room.base + '/verdict')).data
+      assert.deepEqual(verdict.ratio, { a: 60, b: 40 })
+      assert.equal(verdict.decisive.ref_id, 'm-1')
+      assert.match(verdict.additional_information[0], /60대40/)
+      assert.equal(verdict.additional_information[1], '당시 상황을 확인할 자료가 없어요.')
+      assert.equal(Object.hasOwn(verdict, 'disputed_only'), false)
+    }
+  })
+
 test('OpenAI key spend and prepaid balance limits finish the case without a provider retry',
   { skip: !testDatabase && 'requires isolated PostgreSQL', timeout: 20_000 }, async t => {
     for (const [code, rejectAtCount] of [['api_key_spend_limit_exceeded', false], ['credit_balance_exhausted', true]]) {

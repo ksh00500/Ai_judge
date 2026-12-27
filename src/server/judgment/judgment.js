@@ -30,14 +30,16 @@ function structure(value, names) {
 }
 const prose = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 3000
 
-export function validateAnalysis(raw, snapshot) {
+export function validateAnalysis(raw, snapshot, { allowDisputed = false } = {}) {
   const refs = new Set(snapshot.evidence.map(item => item.ref_id))
   const validRefs = items => Array.isArray(items) && items.every(item => refs.has(item))
   const validScale = values => Array.isArray(values) && values.length === 3 && values.every(score =>
     structure(score, ['value', 'reason', 'ref_ids']) && Number.isInteger(score.value) &&
     score.value >= 0 && score.value <= 4 && prose(score.reason) && validRefs(score.ref_ids) &&
     (score.value === 0 || score.ref_ids.length > 0))
-  if (!structure(raw, ['scores', 'issues', 'evidence_gaps', 'summary']) ||
+  const fields = ['scores', 'issues', 'evidence_gaps', 'summary']
+  if (allowDisputed && typeof raw?.disputed_only === 'boolean') fields.push('disputed_only')
+  if (!structure(raw, fields) ||
       !structure(raw.scores, ['a', 'b']) || !validScale(raw.scores.a) || !validScale(raw.scores.b) ||
       !prose(raw.summary) || !Array.isArray(raw.evidence_gaps) || !raw.evidence_gaps.every(prose) ||
       !Array.isArray(raw.issues) || !raw.issues.every(issue => structure(issue, ['title', 'reason', 'ref_ids']) &&
@@ -90,12 +92,19 @@ function decisiveMessage(scores, evidence, difference) {
 }
 
 export function commonJudgment(id, raw, snapshot, { requireRatio = false } = {}) {
-  const value = validateAnalysis(raw, snapshot)
+  const value = validateAnalysis(raw, snapshot, { allowDisputed: requireRatio })
   const a = weight(value.scores.a)
   const b = weight(value.scores.b)
-  const ratio = requireRatio
+  let ratio = requireRatio
     ? battleRatio(a - b, a > b ? value.scores.a : value.scores.b)
     : value.evidence_gaps.length ? null : ratioFromWeights(a, b)
+  // Apply the ceiling after the normal score so ties, narrow wins and the
+  // stricter weak-evidence ceiling stay intact. Never infer it from missing details alone.
+  const limited = requireRatio && value.disputed_only && Math.max(ratio.a, ratio.b) > 60
+  if (limited) ratio = a > b ? { a: 60, b: 40 } : { a: 40, b: 60 }
+  const gaps = limited
+    ? ['핵심 사실을 확인하기 어려워 두 설명의 설득력만 비교하고 격차는 최대 60대40으로 제한했어요.', ...value.evidence_gaps]
+    : value.evidence_gaps
   const decisive = requireRatio && decisiveMessage(value.scores, snapshot.evidence, a - b)
   return {
     judgment_id: id, outcome: ratio ? 'decided' : 'held', ratio,
@@ -103,8 +112,7 @@ export function commonJudgment(id, raw, snapshot, { requireRatio = false } = {})
     conclusion: requireRatio && !a && !b ? '제출된 자료로는 어느 쪽에도 우위를 줄 근거가 없어 동률로 판단했어요.' : value.summary,
     common_statement_ref_id: snapshot.evidence.find(item => item.kind === 'common_statement')?.ref_id ?? null,
     issues: value.issues.map((issue, index) => ({ issue_id: index + 1, ...issue })),
-    additional_information: value.evidence_gaps.length || ratio
-      ? value.evidence_gaps : ['양쪽 주장을 뒷받침하는 자료를 추가해 주세요.']
+    additional_information: gaps.length || ratio ? gaps : ['양쪽 주장을 뒷받침하는 자료를 추가해 주세요.']
   }
 }
 

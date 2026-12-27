@@ -38,7 +38,9 @@ test('BUG-011: reconcile confirmed zero and lost usage while preserving unknown 
       if (calls.length <= 3) throw new Error('synthetic timeout or response loss')
       return Response.json({
         status: 'completed', usage: { input_tokens: 1000, output_tokens: 240 },
-        output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(friendlyFixture(snapshot)) }] }]
+        output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({
+          ...friendlyFixture(snapshot), disputed_only: false
+        }) }] }]
       })
     }
   })
