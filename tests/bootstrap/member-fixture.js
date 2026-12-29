@@ -6,7 +6,7 @@ import { publicFixture } from './public-fixture.js'
 export async function members(options = {}) {
   let subject
   const project = 'proj_debate_synthetic'
-  const membership = { project, adminSubjects: new Set(['staff']), provider: {
+  const membership = { project, email: options.email, adminSubjects: new Set(['staff']), provider: {
     authorizationUrl: ({ state }) => '/api/v2/auth/callback?state=' + state + '&code=' + subject,
     exchange: async ({ code }) => code
   } }

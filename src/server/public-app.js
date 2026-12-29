@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import { resolve, extname, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
+import { createAssetCache } from './public-api/asset-cache.js'
 import { createMembershipFromEnv } from './public-api/accounts.js'
 import { createPublicRouter } from './public-api/router.js'
 import { PublicError, send } from './public-api/common.js'
@@ -52,13 +53,17 @@ export async function createPublicApplication({ db, authorizeOperator = () => nu
     if (!/^proj_[a-zA-Z0-9_-]+$/.test(process.env.OPENAI_PROJECT_ID ?? '')) throw new Error('회원 공방 예산 프로젝트가 필요합니다.')
     membership = { ...membership, project: process.env.OPENAI_PROJECT_ID }
   }
+  const { prefix, assets } = await createAssetCache(publicRoot)
+  const styles = ['public', ...(membership ? ['members', 'lobby', 'email-login'] : []), 'sound', 'effects', 'share']
+    .map(file => '<link rel="stylesheet" href="' + prefix + 'design/' + file + '.css">').join('\n  ')
   const checkLimits = createPublicRequestLimits(db)
   const api = createPublicRouter({ db, membership, getOrigin: () => origin, authorizeOperator, publicationReady, checkLimits,
     logger, auditLogger, resolvePeer })
   const publicTypes = {
     '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml; charset=utf-8',
-    '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2'
+    '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2',
+    '.mp3': 'audio/mpeg', '.wav': 'audio/wav'
   }
   async function handle(request, response) {
     response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -80,8 +85,18 @@ export async function createPublicApplication({ db, authorizeOperator = () => nu
         }
         if (url.pathname === '/intro/media/intro.mp4') return await introVideo(request, response)
       }
+      if (url.pathname.startsWith('/static/')) {
+        const name = url.pathname.slice(prefix.length)
+        const data = assets.get(name)
+        if (!url.pathname.startsWith(prefix) || !data || !['GET', 'HEAD'].includes(request.method)) {
+          throw new PublicError('NOT_FOUND')
+        }
+        response.writeHead(200, { 'Content-Type': publicTypes[extname(name)], 'Content-Length': data.length,
+          'Cache-Control': 'private, max-age=31536000, immutable' })
+        return response.end(request.method === 'HEAD' ? undefined : data)
+      }
       const intro = url.pathname === '/intro/'
-      const relative = url.pathname === '/' || url.pathname === '/public' || url.pathname === '/moderation' || (membership && url.pathname === '/admin') ||
+      const relative = url.pathname === '/' || url.pathname === '/public' || url.pathname === '/moderation' || (membership && ['/admin', '/rooms'].includes(url.pathname)) ||
         /^\/p\/[0-9a-f-]+$/i.test(url.pathname) ? 'index.html' : intro ? 'intro/index.html' : url.pathname.slice(1)
       const target = resolve(publicRoot, relative)
       const type = publicTypes[extname(target)]
@@ -95,10 +110,15 @@ export async function createPublicApplication({ db, authorizeOperator = () => nu
           .replace('data-evaluation-mode="fixture"', 'data-api-version="v2" data-membership="' +
             (membership ? 'on' : 'off') + '" data-evaluation-mode="' +
             (evaluationMode === 'openai' ? 'openai' : 'fixture') + '"')
-          .replace('href="/app.css"', 'href="/design/public.css"')
-          .replace('src="/app.js"', 'src="/preparation/public-app.js"')
+          .replace('<link rel="stylesheet" href="/app.css">', styles +
+            (membership ? '\n  <link rel="modulepreload" href="' + prefix + 'members/member.js">' : '') +
+            (membership && url.pathname === '/' && !url.searchParams.has('case')
+              ? ['justice', 'gamer', 'detective'].map(judge => '\n  <link rel="preload" as="image" href="' +
+                  prefix + 'intro/media/' + judge + '.webp">').join('') : ''))
+          .replace('src="/app.js"', 'src="' + prefix + 'preparation/public-app.js"')
       }
-      response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
+      const cache = /\.(?:webp|png|svg|woff2)$/.test(relative) ? 'private, max-age=86400' : 'no-store'
+      response.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache })
       response.end(data)
     } catch (error) {
       const status = error instanceof PublicError ? error.status : 503

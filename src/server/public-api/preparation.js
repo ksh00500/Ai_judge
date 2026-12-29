@@ -6,9 +6,31 @@ import { newPreparation, participantCookie, preparationOf, readSession, requireP
 import { reserveSeat, admitPair } from './membership.js'
 import { balance } from '../store/postgres/tickets.js'
 import { addEvent, appendMessage } from '../store/postgres/debate.js'
-import { DEFAULT_PUBLIC_ROUND_SECONDS, LEGACY_PUBLIC_ROUND_SECONDS, PUBLIC_ROUND_CHOICES } from '../../shared/contracts/protocol.js'
+import { DEFAULT_PUBLIC_ROUND_SECONDS, LEGACY_PUBLIC_ROUND_SECONDS, PUBLIC_ROUND_CHOICES, STYLES } from '../../shared/contracts/protocol.js'
 
 const PUBLIC_ROOM_WINDOW_MS = 86_400_000
+const PUBLIC_ROOM_LIMIT = 30
+const roomOrders = {
+  newest: 'c.created_at DESC, c.id DESC',
+  oldest: 'c.created_at ASC, c.id ASC',
+  shortest: 'round_seconds ASC, c.created_at DESC, c.id DESC',
+  longest: 'round_seconds DESC, c.created_at DESC, c.id DESC'
+}
+
+function roomFilters(params) {
+  for (const key of params.keys()) {
+    requireValue(['judge', 'seconds', 'sort', 'q'].includes(key) && params.getAll(key).length === 1)
+  }
+  const judge = params.get('judge')
+  const seconds = params.get('seconds')
+  const sort = params.get('sort') ?? 'newest'
+  const query = (params.get('q') ?? '').trim().replace(/\s+/gu, ' ')
+  requireValue(judge === null || STYLES.includes(judge))
+  requireValue(seconds === null || PUBLIC_ROUND_CHOICES.some(value => String(value) === seconds))
+  requireValue(Object.hasOwn(roomOrders, sort))
+  requireValue(!query || isText(query, 80))
+  return { judge, seconds, query, order: roomOrders[sort] }
+}
 
 export async function sessionRequest(ctx) {
   fields(ctx.input, [])
@@ -64,9 +86,11 @@ export async function createCase(ctx) {
 
 export async function listPublicRooms(ctx) {
   const { client, request } = ctx
+  const filters = ctx.membership && roomFilters(ctx.params)
   const now = await ctx.now()
   const id = await readSession(client, request, now)
   if (ctx.membership) {
+    // Only a fixed order clause is interpolated. strpos treats % and _ as literal title characters.
     const { rows } = await client.query(`
       SELECT c.id AS case_id, prep.data->>'title' AS title, prep.data->>'judge_style' AS judge_style,
         (prep.data->>'round_seconds')::integer AS round_seconds
@@ -74,10 +98,14 @@ export async function listPublicRooms(ctx) {
       JOIN preparation_revision prep ON prep.case_id=c.id AND prep.revision=c.revision
       JOIN member_account m ON m.id=c.owner_id
       WHERE c.listed_publicly AND c.phase='preparing' AND c.created_at>$2 AND c.owner_id IS DISTINCT FROM $3
+        AND ($4::text IS NULL OR prep.data->>'judge_style'=$4)
+        AND ($5::integer IS NULL OR (prep.data->>'round_seconds')::integer=$5)
+        AND ($6::text='' OR strpos(lower(regexp_replace(prep.data->>'title', '[[:space:]]+', ' ', 'g')), lower($6))>0)
         AND NOT EXISTS (SELECT 1 FROM participant b WHERE b.case_id=c.id AND b.side='B')
         AND EXISTS (SELECT 1 FROM ticket_balance(c.owner_id,$1::timestamptz) t WHERE t.free+t.extra>0)
-      ORDER BY c.created_at DESC, c.id DESC LIMIT 30
-    `, [new Date(now), new Date(now - PUBLIC_ROOM_WINDOW_MS), id])
+      ORDER BY ${filters.order} LIMIT ${PUBLIC_ROOM_LIMIT + 1}
+    `, [new Date(now), new Date(now - PUBLIC_ROOM_WINDOW_MS), id, filters.judge, filters.seconds, filters.query])
+    if (rows.length > PUBLIC_ROOM_LIMIT) return reply(200, { rooms: rows.slice(0, PUBLIC_ROOM_LIMIT), has_more: true })
     return reply(200, { rooms: rows })
   }
   requireValue(id, 'SESSION_REQUIRED')

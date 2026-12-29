@@ -2,8 +2,13 @@ import { digestToken, PublicError } from '../../public-api/common.js'
 import { REQUEST_WINDOW_MS, requestLimitPolicies } from '../../session/request-limits.js'
 import { readSession } from './participants.js'
 
+const emailPolicies = {
+  'email-send': { total: 30, peer: 8 },
+  'email-auth': { total: 240, peer: 40 }
+}
+
 function bucketsFor(action, peer, subject, window) {
-  const policy = requestLimitPolicies[action]
+  const policy = emailPolicies[action] ?? requestLimitPolicies[action]
   const buckets = [[action, policy.total], [action + ':peer:' + digestToken(window + ':' + peer), policy.peer]]
   if (subject) buckets.push([action + ':subject:' + digestToken(window + ':' + subject), policy.session])
   return buckets

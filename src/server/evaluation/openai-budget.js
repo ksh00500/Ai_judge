@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import caps from '../../shared/contracts/budget.js'
 
 // One unit is one billionth of a US dollar. Rates and limits never use floats.
-const limits = { per_case: 2_000_000_000, per_day: 20_000_000_000, per_month: 9_000_000_000 }
+const limits = { per_case: caps.case_total, per_day: caps.day_total, per_month: caps.month_total }
 
 export function createOpenAiBudget(store, clock) {
   function canCover(caseId, amount, now = clock()) {

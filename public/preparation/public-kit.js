@@ -45,7 +45,8 @@ export function heading(parent, title, status, text, centered = true) {
 
 export function judgeImage(style, css = '') {
   const image = el('img', css)
-  image.src = '/assets/' + (judgeAssets[style] ?? judgeAssets.standard) + '.png'
+  image.src = new URL('../intro/media/' + (judgeAssets[style] ?? judgeAssets.standard) + '.webp', import.meta.url).href
+  image.decoding = 'async'
   image.alt = ''
   image.width = 1024
   image.height = 1536

@@ -11,10 +11,11 @@ async function setup(t) {
   const f = await publicFixture()
   t.after(() => f.close())
   const { db, now, setTime } = f
+  setTime(Date.UTC(2026, 11, 10, 14, 59, 59))
   async function account(nickname, admin = false) {
     const id = randomBytes(32).toString('hex')
-    await db.query('INSERT INTO member_account(id,nickname,google_sub_hash) VALUES ($1,$2,$3)',
-      [id, nickname, randomBytes(32).toString('hex')])
+    await db.query('INSERT INTO member_account(id,nickname,google_sub_hash,created_at) VALUES ($1,$2,$3,$4)',
+      [id, nickname, randomBytes(32).toString('hex'), new Date(now())])
     return { id, nickname, admin }
   }
   const admin = await account('관리자', true)
@@ -51,6 +52,8 @@ test('coupon capacity, per-campaign redemption, expiration, stop and admin-only 
   await assert.rejects(route(a, '/admin/coupons'), { code: 'ACTION_FORBIDDEN' })
   await assert.rejects(route(a, '/admin/adjust', {}), { code: 'ACTION_FORBIDDEN' })
   const { codes: [code] } = await issue({ code: 'INDEX2026' })
+  await assert.rejects(route(b, '/coupons/redeem', { code, expected_account_id: a.id }), { code: 'STATE_CONFLICT' })
+  assert.deepEqual(await totals(b), [1, 0])
   const preview = await route(a, '/coupons/preview', { code: code.toLowerCase() })
   assert.equal(preview.tickets, 3)
   assert.deepEqual(await totals(a), [1, 0])
@@ -79,7 +82,6 @@ test('coupon capacity, per-campaign redemption, expiration, stop and admin-only 
 
 test('paired debit across KST midnight, one-time compensation and simultaneous starts', options, async t => {
   const { a, b, admin, route, totals, now, setTime, pair, charge, refund } = await setup(t)
-  setTime(Date.UTC(2026, 11, 10, 14, 59, 59))
   const adjustment = { id: a.id, amount: 2, request_id: randomUUID(), reason: '행사 지급' }
   await route(admin, '/admin/adjust', adjustment)
   await assert.rejects(route(admin, '/admin/adjust', adjustment), { code: 'STATE_CONFLICT' })

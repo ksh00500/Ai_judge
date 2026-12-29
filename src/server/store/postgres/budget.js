@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { isUuid, one } from '../../public-api/common.js'
 import { addMeterEntry, expireSettledMeter, meterSubjects, participantQuotaAllows } from './participant-meter.js'
+import limits from '../../../shared/contracts/budget.js'
 
-const LIMITS = { case_total: 2_000_000_000n, day_total: 20_000_000_000n, month_total: 9_000_000_000n }
+const LIMITS = Object.fromEntries(Object.entries(limits).map(([field, value]) => [field, BigInt(value)]))
 const auditId = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,100}$/.test(value)
 
 export function createPostgresBudget(db, project, { participantLimits } = {}) {

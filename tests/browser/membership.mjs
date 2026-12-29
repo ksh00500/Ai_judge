@@ -21,8 +21,11 @@ async function startFromSecondSeat(page, opinion) {
   assert.equal((await response.json()).phase, 'live')
 }
 async function shot(p, label) {
-  await p.evaluate(() => document.fonts.ready)
-  if (process.env.AI_JUDGE_EVIDENCE_DIR) await p.screenshot({ fullPage: true, animations: 'disabled',
+  await p.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all(Array.from(document.images, image => image.decode()))
+  })
+  if (process.env.AI_JUDGE_EVIDENCE_DIR) await p.screenshot({ fullPage: !await p.locator('dialog[open]').count(), animations: 'disabled',
     path: join(process.env.AI_JUDGE_EVIDENCE_DIR, 'members-' + label + '.png') })
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ' overflow')
 }
@@ -42,7 +45,7 @@ try {
   const a = await page(1440)
   f.identity('host')
   await button(a, 'Google 로그인').click()
-  await a.getByText('오늘 무료 1회', { exact: true }).waitFor()
+  await a.getByText('무료 1/3', { exact: true }).waitFor()
   await a.getByRole('button', { name: /^내 정보/ }).click()
   await a.getByLabel('닉네임', { exact: true }).fill('시연방장')
   await button(a, '닉네임 저장').click()
@@ -62,9 +65,18 @@ try {
   await b.setViewportSize({width: 1366, height: 900})
   await shot(b, 'list')
   await b.setViewportSize({width: 375, height: 880})
+  await b.getByRole('link', { name: '공방 목록', exact: true }).click()
+  await b.waitForURL(f.origin + '/rooms')
+  await entry.waitFor()
   f.identity('guest')
+  const joinRequests = []
+  b.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/join-public')) joinRequests.push(request.method())
+  })
   await entry.click()
   await b.getByLabel('내 첫 의견').waitFor()
+  assert.deepEqual(joinRequests, ['POST'])
+  await a.getByText('A 대기 / B 대기', { exact: true }).waitFor()
   await a.getByLabel('내 첫 의견').fill('약속한 시각을 지켜야 상대의 시간도 존중하는 거예요.')
   await button(a, '첫 의견 보내기').click()
   await button(a, '첫 의견 취소').waitFor()
@@ -96,9 +108,16 @@ try {
   await b.goto(f.origin)
   await button(b, '쿠폰 등록').click()
   await b.getByLabel('쿠폰 코드').fill(code)
-  await button(b, '혜택 확인').click()
+  assert.equal(await button(b, '혜택 확인').count(), 0)
+  await shot(b, 'coupon-entry')
+  const redemptions = []
+  b.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/v2/coupons/')) redemptions.push(path)
+  })
   await button(b, '등록하기').click()
   await b.getByText('추가 참여권 3장 지급 완료').waitFor()
+  assert.deepEqual(redemptions, ['/api/v2/coupons/redeem'])
   await shot(b, 'coupon')
   await button(b, '닫기').click()
   await b.getByText('추가 3장', { exact: true }).waitFor()
@@ -123,13 +142,14 @@ try {
   await c.getByLabel('방 코드', { exact: true }).fill(roomCode)
   await button(c, '입장하기').click()
   await c.getByLabel('내 첫 의견').waitFor()
+  await b.getByText('A 대기 / B 대기', { exact: true }).waitFor()
   await b.getByLabel('내 첫 의견').fill('과일은 나눠 먹기 좋아요.')
   await button(b, '첫 의견 보내기 · 추가 참여권 1장 사용').click()
   await button(b, '첫 의견 취소').waitFor()
   await startFromSecondSeat(c, '씻기 어려워서 과자가 좋아요.')
   for (const p of [b,c]) await p.getByRole('timer').waitFor()
   await b.getByRole('button', { name: /^내 정보/ }).click()
-  await b.getByText('오늘 무료 0회 · 추가 2장', { exact: true }).waitFor()
+  await b.getByText('무료 0/3 · 추가 2장', { exact: true }).waitFor()
   await button(b, '로그아웃').click()
   await button(b, 'Google 로그인').waitFor()
   const fresh = await page(375)
@@ -147,7 +167,7 @@ try {
   await button(fresh,'탈퇴 확정').click()
   await fresh.getByText(/회원 탈퇴가 완료/).waitFor()
   await button(fresh, 'Google 로그인').click()
-  await fresh.getByText('오늘 무료 1회', {exact:true}).waitFor()
+  await fresh.getByText('무료 1/3', {exact:true}).waitFor()
   assert.deepEqual(errors, [])
   console.log('PASS membership browser: public list, login, profile, verdict, admin issue/search, coupon, room code, extra ticket and logout')
 } catch (error) {

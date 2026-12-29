@@ -1,4 +1,5 @@
-import { action, dialog, el, errorNote, heading, impact, judgeImage, judgeNames, timeDisplay } from '../preparation/public-kit.js'
+import { action, dialog, el, errorNote, heading, impact, judgeAssets, judgeImage, judgeNames, timeDisplay } from '../preparation/public-kit.js'
+import { playReversal } from './public-effects.js'
 
 const receipt = seq => String(seq).padStart(2, '0')
 const part = (tag, css, children) => {
@@ -7,7 +8,7 @@ const part = (tag, css, children) => {
   return e
 }
 
-export function createArena(root, room, { send, now, animate }) {
+export function createArena(root, room, { send, now, animate, sound }) {
   root.replaceChildren()
   const duration = Date.parse(room.deadline_at) - Date.parse(room.started_at)
   heading(root, room.title, '공방 진행 중', '남은 시간 동안 상대를 설득해 보세요.')
@@ -19,6 +20,8 @@ export function createArena(root, room, { send, now, animate }) {
   const tickets = new Map()
   const highlighted = new Set()
   let hydrated = false
+  let leader, lastFlip = -Infinity, lastPaper = -Infinity, focusTimer
+  const alternate = { mine: false, theirs: false }
   let allRecords = []
   let textArea, submit
   const status = errorNote()
@@ -98,10 +101,21 @@ export function createArena(root, room, { send, now, animate }) {
   const highlightStatus = el('p', 'sr-only')
   highlightStatus.setAttribute('role', 'status')
   const scale = part('div', 'scale', [el('span', 'beam'), el('span', 'pivot'), tray('A'), tray('B')])
+  const style = room.preparation.judge_style
+  const portrait = judgeImage(style, 'hero')
+  const normal = portrait.src
+  const focus = new Image()
+  focus.src = new URL('../assets/faces/' + (judgeAssets[style] ?? 'justice') + '-focus.webp', import.meta.url).href
+  function concentrate(ms) {
+    if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches || !focus.naturalWidth) return
+    clearTimeout(focusTimer)
+    portrait.src = focus.src
+    focusTimer = setTimeout(() => { portrait.src = normal }, ms)
+  }
   const stage = part('section', 'stage', [
     el('div', 'stage-wing left'), el('div', 'stage-wing right'), el('div', 'halo'),
     part('div', 'clock', [el('span', '', '공방 남은 시간'), timer, part('div', 'clock-line', [progress])]),
-    judgeImage(room.preparation.judge_style, 'hero'),
+    portrait,
     el('div', 'judge-stamp', judgeNames[room.preparation.judge_style]), scale, tilt, highlightStatus
   ])
   stage.setAttribute('aria-label', '판사와 양쪽 저울')
@@ -124,8 +138,13 @@ export function createArena(root, room, { send, now, animate }) {
 
   function update(records, provisional) {
     allRecords = records
+    const current = now()
+    const active = hydrated && !document.hidden && current < Date.parse(room.deadline_at)
+    let received
     for (const record of records) {
       if (tickets.has(record.seq)) continue
+      // Do not replay a burst of historical deliveries after a reload or missed event.
+      if (active && Math.abs(current - Date.parse(record.accepted_at)) < 1800) received = record
       const list = lists[record.author_side]
       list.querySelector('.empty-log')?.remove()
       const button = action('', event => original(record, event.currentTarget))
@@ -140,6 +159,12 @@ export function createArena(root, room, { send, now, animate }) {
       tickets.set(record.seq, { button, detail, side: record.author_side })
       list.append(row)
       list.scrollTop = list.scrollHeight
+    }
+    if (received && current - lastPaper >= 150) {
+      const who = received.author_side === room.my_side ? 'mine' : 'theirs'
+      sound?.cue(who + (alternate[who] ? '-b' : '-a'))
+      alternate[who] = !alternate[who]
+      lastPaper = current
     }
     const hits = []
     for (const seq of provisional?.highlighted_seqs ?? []) {
@@ -175,7 +200,15 @@ export function createArena(root, room, { send, now, animate }) {
     scale.style.setProperty('--b-drop', directed * 4 + 'px')
     tilt.textContent = angle ? '잠정 검토 · ' + provisional.lean.toUpperCase() + ' 쪽 근거 우세' : '현재 저울 · 균형'
     if (provisional?.comment) tilt.append(el('small', 'voice', provisional.comment))
-    if (hydrated && hits.length && now() < Date.parse(room.deadline_at)) showHighlights(hits)
+    const next = angle > 0 ? provisional.lean : null
+    if (active && next && leader && next !== leader && current - lastFlip >= 3000) {
+      playReversal(stage, next)
+      sound?.cue('pivot')
+      concentrate(2200)
+      lastFlip = current
+    }
+    if (next) leader = next
+    if (hydrated && hits.length && current < Date.parse(room.deadline_at)) showHighlights(hits)
     hydrated = true
     updateClock()
   }
@@ -183,6 +216,8 @@ export function createArena(root, room, { send, now, animate }) {
   function showHighlights(hits) {
     highlightStatus.textContent = 'AI가 주목한 근거 · ' +
       hits.map(({ side, seq }) => side + ' 쪽 접수 ' + receipt(seq)).join(', ')
+    sound?.cue('highlight')
+    concentrate(2600)
     if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const sides = new Set()
     for (const { side, seq, button } of hits) {

@@ -21,9 +21,11 @@ COPY --chown=node:node public/intro/ public/intro/
 COPY --chown=node:node public/members/ public/members/
 COPY --chown=node:node public/design/ public/design/
 COPY --chown=node:node public/assets/*.png public/assets/
+COPY --chown=node:node public/assets/faces/ public/assets/faces/
+COPY --chown=node:node public/assets/sound/ public/assets/sound/
 COPY --chown=node:node public/preparation/public-*.js public/preparation/
-COPY --chown=node:node public/debate/public-arena.js public/debate/
-COPY --chown=node:node public/verdict/public-verdict.js public/verdict/
+COPY --chown=node:node public/debate/public-*.js public/debate/
+COPY --chown=node:node public/verdict/public-*.js public/verdict/
 COPY --chown=node:node public/publication/ public/publication/
 COPY --chown=node:node public/moderation/ public/moderation/
 USER node

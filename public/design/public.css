@@ -240,6 +240,11 @@ legend{font-size:22px;font-weight:900;margin-bottom:11px;letter-spacing:-.04em}
 .review-copy{display:flex;flex-direction:column;justify-content:center}
 .review-copy h2{font-size:clamp(23px,3vw,35px);margin-bottom:10px}
 .review-copy p{color:#3e4839}
+.review-judge{display:flex;align-items:center;gap:16px;margin:0 0 15px;padding-bottom:14px;border-bottom:1px solid #b7a57c}
+.review-judge img{width:clamp(78px,8vw,112px);aspect-ratio:1;object-fit:cover;object-position:50% 2%;
+  background:radial-gradient(#725231,#182823 78%);border:3px double #af8658;border-radius:50%}
+.review-judge span{color:#805022;font-size:14px;font-weight:900}
+.review-judge h2{margin:4px 0 0;word-break:keep-all}
 .receipt{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #9b8b68;padding:12px 0;font-size:14px}
 .receipt:last-of-type{margin-bottom:12px}
 .receipt strong,.receipt span{font-variant-numeric:tabular-nums}

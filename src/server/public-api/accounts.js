@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { addMs, cookieToken, digestToken, fields, isText, isToken, one, randomToken,
   reply, requireValue, sessionCookie } from './common.js'
 import { participantCookie } from '../store/postgres/participants.js'
+import { createEmailDelivery } from './email-delivery.js'
 
 const loginCookie = '__Host-aj-login'
 const loginLifetime = 600
@@ -51,17 +52,22 @@ export function createMembershipFromEnv(env = process.env, http = fetch) {
       return (await profile.json()).sub
     }
   }
-  return { adminSubjects, provider }
+  return { adminSubjects, provider, email: createEmailDelivery(env) }
+}
+
+export function isGoogleAdmin(hash, membership) {
+  return Boolean(hash) && Array.from(membership.adminSubjects ?? []).some(subject =>
+    subject === 'sha256:' + hash || digestToken(subject) === hash)
 }
 
 export async function currentAccount(client, request, now, membership) {
   const id = cookieToken(request, participantCookie)
   if (!id || !membership) return null
-  const row = await one(client, 'SELECT a.id, a.nickname, a.google_sub_hash FROM member_session s ' +
+  const row = await one(client, 'SELECT a.id, a.nickname, a.google_sub_hash, s.via_email FROM member_session s ' +
     'JOIN member_account a ON a.id=s.account_id WHERE s.id=$1 AND s.expires_at>$2', [id, new Date(now)])
   if (!row) return null
-  const admin = Array.from(membership.adminSubjects ?? []).some(subject =>
-    subject === 'sha256:' + row.google_sub_hash || digestToken(subject) === row.google_sub_hash)
+  const admin = isGoogleAdmin(row.google_sub_hash, membership)
+  if (row.via_email && (!membership.email || admin)) return null
   return { id: row.id, nickname: row.nickname, admin }
 }
 
@@ -104,11 +110,22 @@ async function finishLogin({ client, membership, request, params }, now) {
   const account = await one(client, 'INSERT INTO member_account(id,nickname,google_sub_hash,created_at) ' +
     'VALUES ($1,$2,$3,$4) ON CONFLICT (google_sub_hash) DO UPDATE SET google_sub_hash=EXCLUDED.google_sub_hash ' +
     'RETURNING id', [accountId, '참가자' + accountId.slice(0, 6), digestToken(subject), new Date(now)])
+  return redirect('/', await issueSession(client, request, account.id, now, false))
+}
+
+export async function issueSession(client, request, accountId, now, viaEmail) {
   await client.query('DELETE FROM member_session WHERE id=$1', [cookieToken(request, participantCookie)])
   const token = randomToken()
-  await client.query('INSERT INTO member_session(id,account_id,expires_at) VALUES ($1,$2,$3)',
-    [digestToken(token), account.id, addMs(now, sessionLifetime * 1000)])
-  return redirect('/', [sessionCookie(participantCookie, token, sessionLifetime), clearLogin()])
+  await client.query('INSERT INTO member_session(id,account_id,expires_at,via_email) VALUES ($1,$2,$3,$4)',
+    [digestToken(token), accountId, addMs(now, sessionLifetime * 1000), viaEmail])
+  return [sessionCookie(participantCookie, token, sessionLifetime), clearLogin()]
+}
+
+export function validNickname(value) {
+  requireValue(isText(value, 64))
+  const nickname = value.normalize('NFC').trim()
+  requireValue(/^[\p{L}\p{N} _-]{1,16}$/u.test(nickname) && /[\p{L}\p{N}]/u.test(nickname))
+  return nickname
 }
 
 export async function accountRoute(ctx) {
@@ -153,9 +170,7 @@ export async function accountRoute(ctx) {
   const account = await currentAccount(client, request, now, membership)
   requireValue(account, 'SESSION_REQUIRED')
   fields(input, ['nickname'])
-  requireValue(isText(input.nickname, 64))
-  const nickname = input.nickname.normalize('NFC').trim()
-  requireValue(/^[\p{L}\p{N} _-]{1,16}$/u.test(nickname) && /[\p{L}\p{N}]/u.test(nickname))
+  const nickname = validNickname(input.nickname)
   await client.query('UPDATE member_account SET nickname=$1 WHERE id=$2', [nickname, account.id])
   return reply(200, { ...account, nickname })
 }

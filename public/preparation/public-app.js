@@ -1,5 +1,6 @@
 import { action, api, el, errorNote, heading, link } from './public-kit.js'
 import { showPublicSetup } from './public-setup.js'
+import { installSound } from './public-sound.js'
 import { createArena } from '../debate/public-arena.js'
 import { showPublicReview, showPublicVerdict } from '../verdict/public-verdict.js'
 import { showPublicList, showPublicDetail, showPublicPublication } from '../publication/public-views.js'
@@ -12,9 +13,15 @@ const header = document.querySelector('.site-header')
 header.className = 'header'
 const nav = el('nav')
 nav.setAttribute('aria-label', '서비스')
-nav.append(link('공개 판결', '/public', ''), link('공방 목록', '/', ''))
+const membership = document.documentElement.dataset.membership === 'on'
+const roomsUrl = membership ? '/rooms' : '/'
+nav.append(link('공방 목록', roomsUrl, ''), link('공개 판결', '/public', ''))
+for (const item of nav.children) {
+  if (item.pathname === location.pathname) item.setAttribute('aria-current', 'page')
+}
 header.querySelector('.header-actions').prepend(nav)
 header.querySelector('.edition').remove()
+const sound = installSound(header)
 const footer = document.querySelector('#mode-description')
 const openAi = document.documentElement.dataset.evaluationMode === 'openai'
 footer.textContent = '친구와 하는 AI 판결 놀이'
@@ -25,7 +32,6 @@ if (openAi) {
 }
 
 const params = new URLSearchParams(location.search)
-const membership = document.documentElement.dataset.membership === 'on'
 let member
 let caseId = params.get('case')
 let base = caseId ? '/c/' + encodeURIComponent(caseId) : ''
@@ -60,13 +66,14 @@ banner.classList.add('connection-banner')
 root.before(banner)
 
 function errorView(error) {
+  sound.enter('idle')
   setup?.stop()
   root.replaceChildren()
   heading(root, '공방을 열 수 없어요', '')
   const panel = el('section', 'panel')
-  panel.append(el('p', '', error.message), link('공방 목록으로', '/'))
+  panel.append(el('p', '', error.message), link('공방 목록으로', roomsUrl))
   if (member && ['SESSION_REQUIRED', 'LOGIN_REQUIRED'].includes(error.code)) {
-    panel.prepend(action('Google 로그인', () => member.login()))
+    panel.prepend(action(member.emailAuth ? '로그인' : 'Google 로그인', () => member.login()))
   } else if (member && error.code === 'NO_TICKETS') {
     panel.prepend(action('쿠폰 등록', () => member.coupon()))
   }
@@ -126,10 +133,20 @@ async function syncCards() {
 }
 const syncAction = (path, method, data) => api(base + path, method, data).then(() => refresh(true))
 
+let guestPresent = false
 async function paint(force) {
   if (room.phase === 'preparing') {
-    const next = 'preparing:' + JSON.stringify([room.b_joined, room.preparation, member?.account?.free])
-    if (next === key && !force || !force && setup?.dirty()) return
+    sound.enter('lobby')
+    if (room.b_joined && !guestPresent && (key || room.my_side === 'B')) sound.cue('join')
+    guestPresent = room.b_joined
+    // A peer sending their opening must not replace a live IME, selection or click target.
+    const { ready, ...settings } = room.preparation
+    const next = 'preparing:' + JSON.stringify([room.b_joined, settings, ready[room.my_side], member?.account?.free])
+    if (!force && next === key) {
+      setup.updateReady(ready)
+      return
+    }
+    if (!force && setup?.dirty()) return
     key = next
     setup = showPublicSetup(root, { room, openingDraft, editOpening: value => { openingDraft = value },
       member,
@@ -157,7 +174,10 @@ async function paint(force) {
     if (key !== 'live') {
       if (member) void member.refresh().catch(() => {})
       const animate = animateOnce('opening', room.started_at, now() - Date.parse(room.started_at) < 1500)
-      arena = createArena(root, room, { now, animate, send: async message => {
+      const deadline = Date.parse(room.deadline_at)
+      sound.enter('arena', { animate, clock: () => (deadline - now()) / 1000,
+        duration: (deadline - Date.parse(room.started_at)) / 1000 })
+      arena = createArena(root, room, { now, animate, sound, send: async message => {
         const receipt = await api(base + '/messages', 'POST', message)
         updateTime(receipt.server_now)
         target = Math.max(target, receipt.seq)
@@ -175,12 +195,15 @@ async function paint(force) {
     if (member) void member.refresh().catch(() => {})
     key = state.verdict.judgment_id
     review = null
+    const animate = animateOnce('verdict', key)
+    sound.enter('verdict', { animate: animate && !!state.verdict.ratio })
     showPublicVerdict(root, room, state.verdict, { source: ref => api(base + '/verdict/sources/' + ref),
-      records: all, animate: animateOnce('verdict', key) })
+      records: all, animate, sound })
   } else {
     const signature = 'review:' + JSON.stringify([state.evaluation, through])
     if (signature === key) return
     key = signature
+    sound.enter('review')
     review = showPublicReview(root, room, state.evaluation, { now, records: all, retry: job =>
       syncAction('/verdict/retry', 'POST', { close_id: job.close_id, failed_attempt: job.attempt, request_id: crypto.randomUUID() }) })
   }
@@ -235,6 +258,7 @@ async function participant() {
     })
   }
   if (!caseId) {
+    sound.enter('lobby')
     let entering = false
     async function enter(work) {
       if (entering) throw new Error('진행 중인 공방 요청을 마칠 때까지 기다려 주세요.')
@@ -257,7 +281,7 @@ async function participant() {
         const joined = await api('/rooms/join-code', 'POST', { code })
         await enterCase(joined.case_id)
       }),
-      listRooms: () => api('/rooms'),
+      listRooms: (query = '') => api('/rooms' + query),
       joinRoom: id => enter(async () => {
         await api('/c/' + encodeURIComponent(id) + '/join-public', 'POST', {})
         await enterCase(id)
@@ -284,7 +308,7 @@ async function participant() {
       root.replaceChildren()
       heading(root, '친구가 초대했어요', '공방 초대', '로그인하면 초대받은 방으로 돌아와요. 입장만으로는 참여권을 쓰지 않아요.')
       const choices = el('div', 'lobby-actions')
-      choices.append(action('로그인하고 입장하기', () => member.login()), link('공방 목록으로', '/'))
+      choices.append(action('로그인하고 입장하기', () => member.login()), link('공방 목록으로', roomsUrl))
       root.append(choices)
       return
     }
@@ -309,6 +333,7 @@ function startTimers() {
   schedulePoll()
   setInterval(() => {
     arena?.updateClock()
+    sound.tick()
     review?.updateClock()
     if (room?.phase === 'closed' && key?.startsWith('review:') && !refreshPromise &&
         now() - Date.parse(room.deadline_at) >= 15_000 &&
@@ -328,7 +353,7 @@ try {
       const { showAdmin } = await import('../members/admin.js')
       await showAdmin(root)
     } else {
-      root.replaceChildren(el('h1', '', '관리자 전용 화면입니다.'), link('공방 목록으로', '/'))
+      root.replaceChildren(el('h1', '', '관리자 전용 화면입니다.'), link('공방 목록으로', roomsUrl))
     }
   } else if (location.pathname === '/public') await showPublicList(root)
   else if (location.pathname.startsWith('/p/')) await showPublicDetail(root, location.pathname.slice(3))

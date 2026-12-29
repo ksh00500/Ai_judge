@@ -1,0 +1,228 @@
+/* A single streak follows the hinged metalwork, below the message cards. */
+.scale [data-swing] {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  color: #fff1ab;
+  --swing-side: var(--a);
+  filter: drop-shadow(0 0 3px var(--swing-side));
+}
+.scale [data-swing="B"] { --swing-side: var(--b) }
+.swing-core {
+  inset: -58%;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(#fff6bf 5%, var(--swing-side) 20%, transparent 67%);
+  animation: swing-charge 300ms ease-out both;
+}
+.swing-core::before,
+.swing-streak::after,
+.swing-landing::before,
+.swing-landing::after {
+  position: absolute;
+  content: "";
+  background: #ffffdf;
+  clip-path: polygon(50% 0, 59% 39%, 100% 50%, 59% 61%, 50% 100%, 41% 61%, 0 50%, 41% 39%);
+}
+.swing-core::before { inset: -17% }
+.swing-streak {
+  left: 50%;
+  width: 40%;
+  top: 50%;
+  height: 74%;
+  translate: 0 -50%;
+  background: linear-gradient(90deg, transparent, var(--swing-side) 33%, currentColor 90%, white);
+  transform-origin: 0 50%;
+  animation: swing-travel 310ms 70ms cubic-bezier(.4,.1,.6,1) both;
+}
+.swing-streak[data-swing="A"] { scale: -1 1 }
+.swing-streak::after { width: 26px; height: 32px; right: -13px; top: calc(50% - 16px) }
+.swing-chains { inset: -6px 16% 11px }
+.swing-chains svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.swing-chains path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5px;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: .45 1;
+  animation: swing-descent 280ms 275ms ease-in both;
+}
+.swing-landing {
+  inset: auto 0 4px;
+  height: 21px;
+  background: linear-gradient(0deg, transparent, var(--swing-side) 65%, #fffeda);
+  border-radius: 2px 2px 52% 52% / 2px 2px 90% 90%;
+  box-shadow: 0 2px 10px var(--swing-side);
+  animation: swing-plate 465ms 460ms var(--ease) both;
+}
+.swing-landing::before,
+.swing-landing::after {
+  width: clamp(17px, 3vw, 38px);
+  aspect-ratio: 1;
+  top: -80%;
+}
+.swing-landing::before { right: 92%; scale: .7 }
+.swing-landing::after { left: 94% }
+@keyframes swing-charge {
+  from { opacity: 0; transform: scale(.45) rotate(-20deg) }
+  38% { opacity: .95 }
+  to { opacity: 0; transform: scale(1.2) rotate(20deg) }
+}
+@keyframes swing-travel {
+  from { opacity: 0; transform: scaleX(0) }
+  25% { opacity: 1 }
+  76% { opacity: 1; transform: scaleX(1) }
+  to { opacity: 0; transform: scaleX(1) }
+}
+@keyframes swing-descent {
+  from { stroke-dashoffset: .45; opacity: 0 }
+  15%, 86% { opacity: 1 }
+  to { stroke-dashoffset: -1; opacity: 0 }
+}
+@keyframes swing-plate {
+  from { opacity: 0; transform: scaleX(.45) }
+  32% { opacity: 1; transform: scaleX(1) }
+  to { opacity: 0; transform: scale(1.05, 1.28) }
+}
+@media (max-width: 760px) {
+  .swing-landing { height: 13px }
+  .swing-streak::after { scale: .7 }
+}
+
+/* The portrait occupies the centre score column. The scores and the full
+   ratio bar stay in the original grid, including for a three-digit result. */
+.result-stage.with-verdict-seal { container-type: inline-size }
+.with-verdict-seal .score { grid-template-columns: minmax(0, 1fr) 24% minmax(0, 1fr) }
+.score > .verdict-cameo {
+  position: relative;
+  display: block;
+  align-self: stretch;
+  min-height: 114px;
+  min-height: max(114px, 21cqi);
+  isolation: isolate;
+  overflow: hidden;
+  padding: 0;
+  border-inline: 2px solid #d0a45e;
+  background:
+    radial-gradient(ellipse at 50% 32%, #f5d28c7a 0 20%, transparent 64%),
+    repeating-conic-gradient(from -3deg at 50% 45%, transparent 0deg 8deg, #ffe9a319 8deg 11deg),
+    #483927;
+}
+.verdict-cameo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, #4128146e .8px, transparent 1px) 0 0 / 4px 4px,
+    radial-gradient(circle at 50% 46%, transparent 56%, #ffe1a889 56.5% 57%, transparent 57.5%);
+}
+.verdict-cameo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 -26px 20px -18px #0e161b;
+  border-inline: 3px double #ffdc8b85;
+}
+.cameo-art {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: translateX(-50%);
+  object-fit: cover;
+  object-position: 50% 0;
+  filter: drop-shadow(0 2px 4px #261a0f99);
+}
+.verdict-cameo[data-judge="gamer"] { background-color: #394b3e }
+.verdict-cameo[data-judge="detective"] { background-color: #46372f }
+.verdict-seal {
+  --seal-ink: #8a2e26;
+  color: #ffe6a1;
+  display: block;
+  position: absolute;
+  width: min(68%, 114px);
+  bottom: 3%;
+  left: 50%;
+  translate: -50% 0;
+  rotate: -8deg;
+  z-index: 1;
+  filter: drop-shadow(0 2px 0 #261915) drop-shadow(0 2px 3px #150b05ad);
+}
+.verdict-seal > svg { display: block; width: 100%; height: auto; overflow: visible }
+[data-judge="gamer"] .verdict-seal { --seal-ink: #22332e; color: #b7ffd2; rotate: 6deg }
+[data-judge="detective"] .verdict-seal { --seal-ink: #392e26; color: #f5cd85 }
+.seal-press { animation: seal-imprint 310ms 740ms var(--ease) backwards }
+@keyframes seal-imprint {
+  from { opacity: 0; transform: scale(1.6) rotate(-12deg) }
+  46% { opacity: 1; transform: scale(.88) rotate(2deg) }
+  75% { transform: scale(1.04) }
+  to { transform: none }
+}
+.with-verdict-seal .score > :is(.tag-a, .tag-b) {
+  padding: clamp(13px, 2.4cqi, 22px) clamp(9px, 3.4cqi, 30px);
+  font-size: clamp(13px, 2.1cqi, 19px);
+}
+.with-verdict-seal .score strong {
+  font-size: clamp(36px, 14cqi, 128px);
+  letter-spacing: -.09em;
+  margin: clamp(10px, 2cqi, 22px) .06em 0 0;
+}
+.with-verdict-seal .score .winner-stamp {
+  border-radius: 1px;
+  top: clamp(21px, 3.8cqi, 34px);
+  right: clamp(7px, 2.4cqi, 22px);
+  left: auto;
+  border: 2px solid;
+  font-size: clamp(11px, 2.3cqi, 21px);
+  padding: 0 .38em .12em;
+  width: auto;
+  aspect-ratio: auto;
+  box-shadow: none;
+}
+.with-verdict-seal .score .tag-b .winner-stamp {
+  left: clamp(7px, 2.4cqi, 22px);
+  right: auto;
+}
+@container (max-width: 510px) {
+  .with-verdict-seal .score { grid-template-columns: minmax(0, 1fr) 29% minmax(0, 1fr) }
+  .verdict-seal { width: 81% }
+  .with-verdict-seal .score > :is(.tag-a, .tag-b) { padding-inline: 7px }
+  .with-verdict-seal .score strong { text-align: center; font-size: clamp(38px, 16.6cqi, 88px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scale [data-swing] { display: none }
+  .seal-press { animation: none }
+}
+/* Keep the longest judge name clear of the clock. Give the full-strength
+   lower plate its own space before a wrapping provisional comment. */
+@media (max-width: 760px) {
+  .stage .judge-stamp {
+    max-width: calc(50% - 76px);
+    white-space: normal;
+    text-align: center;
+    word-break: keep-all;
+  }
+  .arena-grid .stage {
+    display: grid;
+    grid-template-rows: 307px auto;
+    min-height: 0;
+  }
+  .stage .hero { height: 270px; top: 70px; bottom: auto; max-width: 68% }
+  .stage .scale { top: 177px }
+  .stage .tray { height: 83px }
+  .stage .tilt-state {
+    grid-row: 2;
+    position: relative;
+    inset: auto;
+    translate: none;
+    justify-self: center;
+    margin: 0 0 9px;
+    max-width: calc(100% - 24px);
+    overflow-wrap: anywhere;
+  }
+}

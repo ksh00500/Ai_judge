@@ -63,8 +63,6 @@
 .board-title .button{margin-left:auto}
 .lobby-count{color:var(--a);font:900 italic 22px Arial,sans-serif}
 .lobby-filters{gap:8px;margin:13px 0;color:var(--muted);font-size:14px}
-.lobby-filters span{margin-left:auto;white-space:nowrap}
-.lobby-filter{background:#122321;color:#e3eadf;padding:6px 8px;min-height:44px;border:1px solid #536962;min-width:0}
 .lobby-board .error-note{color:#ffb39e}
 .lobby-list-status{font-size:14px;color:var(--muted);margin:0}
 .lobby-matches{display:grid;gap:10px;padding:0;margin:0;list-style:none}
@@ -162,7 +160,6 @@
   .lobby-floor{margin-top:23px}
   .board-title h2{font-size:22px}
   .lobby-filters{font-size:13px}
-  .lobby-filter{padding-inline:5px}
   .match-title{font-size:16px}
   .match-meta{font-size:12px;gap:5px 7px}
   .match-enter{font-size:14px;padding-inline:13px}

@@ -2,6 +2,10 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 const codes = {
   LOGIN_REQUIRED: [401, '로그인 후 참여해 주세요.'],
+  EMAIL_CODE_INVALID: [400, '번호가 맞지 않거나 만료됐어요. 인증번호를 다시 확인해 주세요.'],
+  EMAIL_LOGIN_FAILED: [401, '이메일 또는 비밀번호를 확인해 주세요.'],
+  EMAIL_ALREADY_LINKED: [409, '이미 등록된 이메일이에요. 기존 로그인 방식을 사용해 주세요.'],
+  EMAIL_NOT_REGISTERED: [409, '이 이메일로 가입된 계정이 없어요. 먼저 회원가입을 해 주세요.'],
   NO_TICKETS: [409, '참여권이 부족해요. 쿠폰을 등록하거나 자정에 다시 만나요.'],
   ACCOUNT_BUSY: [409, '참여 중인 공방으로 돌아가거나 대기방을 먼저 나와 주세요.'],
   ALREADY_PLAYING: [409, '이미 시작한 공방이 있어요.'],

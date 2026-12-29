@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { bodyOf, isUuid, PublicError, requireValue, send } from './common.js'
 import { casePreparation, createCase, joinByCode, listPublicRooms, sessionRequest } from './preparation.js'
 import { memberRequest, memberRoutes } from './membership.js'
+import { isGoogleAdmin } from './accounts.js'
 import { caseMessages } from './debate.js'
 import { openPublicEvents } from './events.js'
 import { caseVerdict } from './verdict.js'
@@ -68,11 +69,12 @@ export function createPublicRouter({ db, membership = null, getOrigin, authorize
       request.membershipEnabled = Boolean(membership)
       route = routes(method, path)
       if (membership) {
+        request.allowEmailSession = hash => Boolean(membership.email) && !isGoogleAdmin(hash, membership)
         if (memberRoutes.has(method + ' ' + path)) route = { action: memberRequest }
         if (method === 'POST' && path === '/rooms/join-code') route = { action: joinByCode }
         requireValue(route.action !== sessionRequest, 'LOGIN_REQUIRED')
-        if (path === '/auth/google') authentication = 'session_start'
-        if (path === '/auth/callback') authentication = 'member_login'
+        if (path === '/auth/google' || path === '/auth/email/request') authentication = 'session_start'
+        if (['/auth/callback', '/auth/email/verify', '/auth/email/login'].includes(path)) authentication = 'member_login'
         if (path === '/auth/logout') authentication = 'session_logout'
         if (path.startsWith('/admin/')) authentication = 'operator_access'
       } else if (route.tail === '/leave') {
@@ -95,6 +97,9 @@ export function createPublicRouter({ db, membership = null, getOrigin, authorize
       const limits = [['api']]
       if (route.action === sessionRequest && !route.tail) limits.push(['session'])
       if (membership && path.startsWith('/auth/')) limits.push(['session'])
+      if (membership && path.startsWith('/auth/email/')) {
+        limits.push([path === '/auth/email/request' ? 'email-send' : 'email-auth'])
+      }
       if (membership && (path.startsWith('/coupons/') || route.action === joinByCode)) limits.push(['member-code'])
       if (route.action === createCase) limits.push(['case-create'])
       if (route.tail === '/invite') limits.push(['invite', route.caseId])
@@ -115,6 +120,10 @@ export function createPublicRouter({ db, membership = null, getOrigin, authorize
         if (route.action !== publicVerdicts && !route.publicId) requireValue(ready, 'TEMPORARY_UNAVAILABLE')
         return route.action({ ...ctx, client, now: () => db.now(client), publicationReady: () => ready && publicationReady() })
       })
+      // Wrong challenges and passwords must commit their failure counters.
+      if (result instanceof PublicError) throw result
+      // Do not hold a database connection, member lock or transaction during SMTP delivery.
+      if (result.afterCommit) await result.afterCommit()
       const redirected = authentication === 'member_login' && result.headers?.Location
       audit(result.status, redirected && redirected !== '/' ?
         (redirected === '/?auth=cancelled' ? 'cancelled' : 'rejected') : undefined)

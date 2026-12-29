@@ -25,7 +25,8 @@ async function lockMember(client, id) {
 
 async function coupon(ctx, redeem) {
   const { client, input, account } = ctx
-  fields(input, ['code'])
+  fields(input, ['code'], redeem ? ['expected_account_id'] : [])
+  if (Object.hasOwn(input, 'expected_account_id')) requireValue(input.expected_account_id === account.id, 'STATE_CONFLICT')
   const hash = hashCode(normalized(input.code))
   // Serialize the last available redemption across every code in a campaign.
   // Recheck usage after acquiring the lock, not in the locking statement.

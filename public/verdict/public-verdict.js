@@ -1,4 +1,6 @@
-import { action, dialog, el, errorNote, heading, impact, judgeNames, link, timeDisplay } from '../preparation/public-kit.js'
+import { action, dialog, el, errorNote, heading, impact, judgeNames, judgeAssets, link, timeDisplay } from '../preparation/public-kit.js'
+import { mountVerdictSeal } from '../debate/public-effects.js'
+import { resultCardButton } from './public-share.js'
 
 function showAll(records, opener) {
   const list = el('ol', 'all-records')
@@ -32,7 +34,16 @@ export function showPublicReview(root, room, state, { now, records, retry }) {
   const actions = el('div', 'actions')
   actions.append(recorder(records))
   const error = errorNote()
-  copy.append(title, hint, results, actions, error)
+  const identity = el('div', 'review-judge')
+  const style = room.preparation?.judge_style ?? 'standard'
+  const portrait = el('img')
+  portrait.alt = ''
+  portrait.src = new URL('../assets/faces/' + (judgeAssets[style] ?? 'justice') + '-focus.webp', import.meta.url).href
+  portrait.onerror = () => portrait.remove()
+  const byline = el('div')
+  byline.append(el('span', '', judgeNames[style]), title)
+  identity.append(portrait, byline)
+  copy.append(identity, hint, results, actions, error)
   grid.append(visual, copy)
   root.append(grid)
   let active
@@ -80,7 +91,7 @@ function winningSide({ ratio, fallback, outcome }) {
 }
 
 // Private participant view only. The model selects a reference, never the quoted text.
-async function showDecisive(stage, winner, pick, records, source, animate) {
+async function showDecisive(stage, winner, pick, records, source, animate, sound) {
   if (!winner || pick?.side !== winner || !['support', 'rebuttal'].includes(pick.criterion) ||
       typeof pick.reason !== 'string' || !pick.reason.trim() ||
       typeof pick.ref_id !== 'string' || !/^m-[1-9]\d*$/.test(pick.ref_id)) return
@@ -117,9 +128,10 @@ async function showDecisive(stage, winner, pick, records, source, animate) {
   body.append(top, quote, bottom)
   card.append(ticket, body)
   stage.after(card)
+  sound?.cue('stamp', animate ? .46 : .32)
 }
 
-export function showPublicVerdict(root, room, verdict, { source, records, animate }) {
+export function showPublicVerdict(root, room, verdict, { source, records, animate, sound }) {
   const held = verdict.outcome === 'held'
   root.replaceChildren()
   const label = held ? '이전 판결 기록' : verdict.fallback ? '판결문 · 기본 비율' : 'AI 판결문'
@@ -151,9 +163,10 @@ export function showPublicVerdict(root, room, verdict, { source, records, animat
     bar.append(el('i'), el('i'))
     score.append(bar)
     stage.append(score)
+    if (!held) mountVerdictSeal(stage, verdict.presentation.judge_style, play)
     if (play) impact(stage, strong ? winner + ' 쪽 압승!' : '판결 나왔다!', { kind: 'verdict', side: winner })
     panel.append(stage)
-    if (verdict.decisive) void showDecisive(stage, winner, verdict.decisive, records, source, play)
+    if (verdict.decisive) void showDecisive(stage, winner, verdict.decisive, records, source, play, animate ? sound : null)
   }
   panel.append(el('h2', '', '판결 이유'),
     el('blockquote', '', verdict.presentation.verdict_text))
@@ -180,6 +193,9 @@ export function showPublicVerdict(root, room, verdict, { source, records, animat
     panel.append(block)
   }
   const actions = el('div', 'actions')
+  if (verdict.ratio && !held) actions.append(resultCardButton({
+    ratio: verdict.ratio, style: verdict.presentation.judge_style, fallback: verdict.fallback
+  }))
   actions.append(recorder(records), link('공개 미리보기', '/?case=' + room.case_id + '&publication=1'))
   panel.append(error, actions)
   root.append(panel)

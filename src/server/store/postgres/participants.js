@@ -7,9 +7,10 @@ export async function readSession(client, request, now) {
   const id = cookieToken(request, participantCookie)
   if (!id) return null
   if (request.membershipEnabled) {
-    const account = await one(client, 'SELECT account_id FROM member_session WHERE id=$1 AND expires_at>$2',
+    const account = await one(client, 'SELECT s.account_id,s.via_email,a.google_sub_hash FROM member_session s ' +
+      'JOIN member_account a ON a.id=s.account_id WHERE s.id=$1 AND s.expires_at>$2',
       [id, new Date(now)])
-    if (account) return account.account_id
+    if (account && (!account.via_email || request.allowEmailSession?.(account.google_sub_hash))) return account.account_id
   }
   // Pre-upgrade cookies can still finish an existing debate, but cannot take a new seat.
   const session = await one(client, 'SELECT id FROM browser_session WHERE id=$1 AND expires_at>$2',

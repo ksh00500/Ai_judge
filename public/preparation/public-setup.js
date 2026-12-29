@@ -1,14 +1,21 @@
 import { action, el, errorNote, field, heading, judgeImage, judgeNames, link } from './public-kit.js'
+import { picker } from './public-picker.js'
 import { showPublicRooms } from './public-rooms.js'
 
 const roundOptions = [60, 120, 180, 240, 300]
 const roundLabel = seconds => seconds % 60 === 0 ? `${seconds / 60}분` : `${seconds}초`
 
-function roundSetting(seconds, host) {
+function roundSetting(seconds, host, member) {
   if (!host) {
     const display = el('p', 'field', '공방 시간 ')
     display.append(el('strong', '', roundLabel(seconds)))
     return { content: display }
+  }
+  if (member) {
+    const content = el('div', 'field round-choice', '공방 시간')
+    const select = picker('공방 시간', 'clock', roundOptions.map(n => [n, roundLabel(n)]), seconds)
+    content.append(select)
+    return { content, select }
   }
   const label = el('label', 'field', '공방 시간')
   const select = el('select', 'fill')
@@ -47,7 +54,7 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
   const prep = room?.preparation
   const host = !room || room.my_side === 'A'
   const seconds = room ? prep.round_seconds ?? 60 : 180
-  const round = roundSetting(seconds, host)
+  const round = roundSetting(seconds, host, member)
   if (!member || room) heading(root, room ? room.title : '친구와 한 판 열기', room ? '공방 준비' : '',
     room ? `두 사람이 첫 의견을 보내면 ${roundLabel(seconds)} 공방이 시작돼요.` :
       '대기 중인 공방에 입장하거나 새로운 공방을 열어요.', false)
@@ -85,6 +92,7 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
   const opening = room && field('내 첫 의견', { area: true, max: 2000,
     value: openingDraft ?? room.my_opening_text ?? '' })
   const buttons = el('div', 'actions')
+  let updateReady
   if (room) {
     const extra = el('details')
     extra.open = Boolean(prep.common_text || prep.third_party)
@@ -120,14 +128,19 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
     const sent = prep.ready[room.my_side]
     opening.input.readOnly = sent
     opening.input.addEventListener('input', () => editOpening?.(opening.input.value))
-    const readyStatus = el('p', '', 'A ' + (prep.ready.A ? '첫 의견 접수' : '대기') +
-      ' / B ' + (room.b_joined ? prep.ready.B ? '첫 의견 접수' : '대기' : '참가 대기'))
+    const readyStatus = el('p')
     readyStatus.setAttribute('role', 'status')
+    updateReady = flags => {
+      const text = 'A ' + (flags.A ? '첫 의견 접수' : '대기') +
+        ' / B ' + (room.b_joined ? flags.B ? '첫 의견 접수' : '대기' : '참가 대기')
+      if (readyStatus.textContent !== text) readyStatus.textContent = text
+    }
+    updateReady(prep.ready)
     content.append(opening.label, readyStatus)
     const useExtra = member?.account?.free === 0
     if (member && !sent) content.append(el('p', 'room-listing-note', useExtra
       ? '두 사람의 첫 의견이 모이면 추가 참여권 1장을 사용해요.'
-      : '두 사람의 첫 의견이 모이면 오늘 무료 1회를 사용해요.'))
+      : '두 사람의 첫 의견이 모이면 무료 참여권 1장을 사용해요.'))
     const readyLabel = useExtra ? '첫 의견 보내기 · 추가 참여권 1장 사용' : '첫 의견 보내기'
     buttons.append(action(sent ? '첫 의견 취소' : readyLabel, () => perform(async () => {
       if (form.dataset.dirty === '1') {
@@ -201,5 +214,5 @@ export function showPublicSetup(root, { room, create, patch, invite, confirm, re
       form.dataset.dirty = '0'
     })
   })
-  return { dirty: () => form.dataset.dirty === '1', stop: () => directory?.stop() }
+  return { dirty: () => form.dataset.dirty === '1', stop: () => directory?.stop(), updateReady }
 }

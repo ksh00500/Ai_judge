@@ -86,6 +86,8 @@ async function provision() {
       GRANT SELECT, INSERT, UPDATE ON publication_withdrawal_key TO ajstage_web;
       GRANT SELECT, INSERT, DELETE ON browser_session TO ajstage_web;
       GRANT SELECT, INSERT, DELETE ON member_session, member_login_attempt TO ajstage_web;
+      GRANT SELECT, INSERT, UPDATE (password_salt,password_hash) ON member_email TO ajstage_web;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON member_email_challenge, member_email_limit TO ajstage_web;
       GRANT SELECT, INSERT, UPDATE (nickname,google_sub_hash) ON member_account TO ajstage_web;
       GRANT SELECT (id), UPDATE (nickname) ON member_account TO ajstage_worker;
       GRANT SELECT, INSERT ON ticket_entry TO ajstage_web, ajstage_worker;

@@ -1,0 +1,61 @@
+@font-face{font-family:JfShareLogo;src:url(../intro/fonts/tomorrow.woff2) format("woff2");font-style:italic;font-weight:900;font-display:swap}
+html:has(.jf-share[open]){overflow:hidden}
+.jf-share-open::before{
+  content:"";width:17px;height:15px;display:inline-block;vertical-align:middle;margin:.04em 10px .17em 0;
+  border:1.5px solid;border-radius:2px;background:
+    radial-gradient(circle at 29% 30%,currentColor 1.4px,transparent 2px),
+    linear-gradient(135deg,transparent 45%,currentColor 45% 56%,transparent 56%) left bottom/55% 56% no-repeat,
+    linear-gradient(134deg,transparent 44%,currentColor 44% 55%,transparent 55%) right bottom/72% 83% no-repeat
+}
+dialog.jf-share{
+  color-scheme:dark;width:min(800px,calc(100vw - 30px));max-width:none;max-height:calc(100dvh - 36px);
+  padding:0;background:#172824;color:var(--light);border:1px solid var(--gold);box-shadow:0 22px 75px #040b0bf2;
+  overflow:auto;overscroll-behavior:contain
+}
+.jf-share::backdrop{background:#040c0cd9}
+.jf-share>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 21px;background:#0b1b1b;border-bottom:1px solid #74674a}
+.jf-share h2{font-size:22px;line-height:1.2;letter-spacing:-.05em;margin:0}
+.jf-share .button{min-height:46px;justify-content:center;margin:0;font-size:15px;line-height:1.3;white-space:normal;padding:10px;font-weight:800}
+.jf-share .button[hidden]{display:none}
+.jf-share .button.secondary{background:#142823;border-color:#647a67;color:var(--light)}
+.jf-share .button.secondary:hover{background:#305143}
+.jf-share .button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.jf-share>header .button{padding:7px 15px;font-size:14px;min-height:40px}
+.jf-share-layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}
+.jf-share-preview{
+  min-width:0;display:grid;place-items:center;padding:24px 19px;
+  background:repeating-linear-gradient(125deg,#fff5d309 0 1px,transparent 1px 8px),#0f1e1e;border-right:1px solid #3b5045
+}
+.jf-share canvas{display:block;max-width:100%;width:auto;min-width:0;max-height:min(515px,64dvh);height:auto;box-shadow:0 8px 22px #040b0bb8}
+.jf-share canvas[hidden]{display:none}
+.jf-share-settings{min-width:0;align-self:center;padding:25px}
+.jf-share-options{border:0;margin:0 0 20px;padding:0;min-inline-size:0}
+.jf-share-options legend{padding:0;margin-bottom:9px;font-size:14px;letter-spacing:-.02em;font-weight:800;color:#eec581}
+.jf-share-options>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.jf-share-options label{display:block;cursor:pointer;position:relative}
+.jf-share-options input{position:absolute;opacity:0;left:1px;top:1px;width:2px;height:2px;margin:0;cursor:pointer}
+.jf-share-options span{
+  display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;
+  min-height:46px;height:100%;background:#101e1d;color:var(--muted);border:1px solid #53675b;
+  font-size:14px;font-weight:700;line-height:1.3;letter-spacing:-.045em;word-break:keep-all;overflow-wrap:anywhere
+}
+.jf-share-options label:hover span{border-color:#b7d0bc}
+.jf-share-options input:checked+span{background:#82e3be;color:#10221e;border-color:#a6ffdf;font-weight:900}
+.jf-share-options input:focus-visible+span{outline:3px solid var(--focus);outline-offset:1px}
+.jf-share-settings p{font-size:13px;line-height:1.52;word-break:keep-all;color:var(--muted);margin:0}
+.jf-share-settings p.jf-share-status{font-weight:700;color:var(--light);margin:20px 0 8px;font-variant-numeric:tabular-nums}
+.jf-share-buttons{display:flex;gap:8px}
+.jf-share-buttons .button{flex:1}
+@media(max-width:710px){
+  dialog.jf-share{width:min(490px,calc(100vw - 20px));max-height:calc(100dvh - 24px)}
+  .jf-share-layout{grid-template-columns:minmax(0,1fr)}
+  .jf-share>header{position:sticky;top:0;z-index:1;padding:7px 14px}
+  .jf-share h2{font-size:19px}
+  .jf-share-preview{min-height:160px;border-right:0;border-bottom:1px solid #3b5045;padding:12px}
+  .jf-share canvas{max-height:clamp(180px,calc(100dvh - 485px),380px)}
+  .jf-share-settings{padding:14px}
+  .jf-share-options{margin-bottom:12px}
+  .jf-share-options legend{font-size:13px;margin-bottom:7px}
+  .jf-share-options span{min-height:44px;font-size:13px}
+  .jf-share-settings p.jf-share-status{margin-top:11px}
+}

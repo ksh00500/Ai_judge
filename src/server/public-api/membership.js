@@ -1,5 +1,6 @@
 import { fields, isText, one, reply, requireValue } from './common.js'
 import { accountRoute, currentAccount } from './accounts.js'
+import { emailRoute } from './email-auth.js'
 import { walletRoute } from './wallet.js'
 import { balance, spendPair, wallet } from '../store/postgres/tickets.js'
 import { createPostgresBudget } from '../store/postgres/budget.js'
@@ -9,6 +10,8 @@ export const memberRoutes = new Map([
   ['GET /account', accountSummary], ['PATCH /account', accountRoute],
   ['POST /account/withdraw', accountRoute],
   ['GET /auth/google', accountRoute], ['GET /auth/callback', accountRoute], ['POST /auth/logout', accountRoute],
+  ['POST /auth/email/request', emailRoute], ['POST /auth/email/verify', emailRoute],
+  ['POST /auth/email/login', emailRoute],
   ['POST /coupons/preview', walletRoute], ['POST /coupons/redeem', walletRoute],
   ['GET /admin/summary', adminSummary], ['POST /admin/settings', setMaintenance],
   ['GET /admin/coupons', walletRoute], ['POST /admin/coupons', walletRoute],
@@ -18,7 +21,7 @@ export const memberRoutes = new Map([
 
 export async function memberRequest(ctx) {
   const action = memberRoutes.get(ctx.method + ' ' + ctx.path)
-  if (action === accountRoute) return action(ctx)
+  if (action === accountRoute || action === emailRoute) return action(ctx)
   const account = await currentAccount(ctx.client, ctx.request, await ctx.now(), ctx.membership)
   if (action !== accountSummary) requireValue(account, 'LOGIN_REQUIRED')
   if (ctx.path.startsWith('/admin/')) requireValue(account.admin, 'ACTION_FORBIDDEN')
@@ -32,11 +35,15 @@ async function activeSeat(client, id, now) {
     ORDER BY c.created_at DESC LIMIT 1`, [id, new Date(now)])
 }
 
-async function accountSummary({ account, now, client }) {
-  if (!account) return reply(200, { account: null })
+async function accountSummary({ account, now, client, membership }) {
+  const flags = membership.email ? { email_auth: true } : {}
+  if (!account) return reply(200, { ...flags, account: null })
+  if (membership.email) {
+    account.email_linked = Boolean(await one(client, 'SELECT 1 FROM member_email WHERE account_id=$1', [account.id]))
+  }
   const time = await now()
   const seat = await activeSeat(client, account.id, time)
-  return reply(200, { account: { ...account, ...await wallet(client, account.id, time),
+  return reply(200, { ...flags, account: { ...account, ...await wallet(client, account.id, time),
     active_case_id: seat?.id ?? null } })
 }
 
